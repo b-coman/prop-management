@@ -29,59 +29,88 @@ describe('nextWeek', () => {
 });
 
 describe('weeklyCleaningMessage', () => {
-  it('warns about a same-day changeover, asks her to come half an hour after check-out, and carries last week\'s pending cleaning', () => {
+  it('lists each cleaning with its window, opens a Sunday checkout on Monday, and warns about a same-day changeover', () => {
     expect(weeklyCleaningMessage(COLTEI, '2026-10-18')).toBe(
-      'Buna seara! Programul pentru saptamana 19-25 octombrie:\n\n' +
-      '2 curatenii: pana Joi 22.10 (daca nu e deja facuta) si Duminica 25.10.\n\n' +
-      'Joi 22.10: sosesc 4 persoane, check-in la 15:00. Apartamentul e liber din Duminica 18.10 (check-out la 11:00), ' +
-      'deci curatenia trebuie facuta pana Joi 22.10 la 15:00, daca nu ati facut-o deja.\n\n' +
-      'Duminica 25.10: ATENTIE, plecare si sosire in aceeasi zi!\n' +
-      'Check-out la 11:00: pleaca 4 persoane. Check-in la 15:00: sosesc 3 persoane.\n' +
-      'Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 11:30.\n\n' +
+      'Buna seara! Curateniile pentru saptamana 19-25 octombrie:\n\n' +
+      '1. Oricand intre luni 19.10 si joi 22.10 (pana la 15:00). Vin 4 persoane.\n\n' +
+      '2. Duminica 25.10: ATENTIE, plecare si sosire in aceeasi zi!\n' +
+      'Oaspetii pleaca la 11:00, iar la 15:00 vin 3 persoane.\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 11:30.\n\n' +
       'Multumesc!'
     );
   });
 
-  it('lists two cleanings in one week and gives each its window up to the next check-in', () => {
-    const msg = weeklyCleaningMessage(COLTEI, '2026-10-25')!;
-    expect(msg).toContain('saptamana 26 octombrie - 1 noiembrie');
-    expect(msg).toContain('2 curatenii: Vineri 30.10 si Duminica 01.11.');
-    expect(msg).toContain('Vineri 30.10: ATENTIE, plecare si sosire in aceeasi zi!');
-    expect(msg).toContain('Duminica 01.11: check-out la 11:00, pleaca 3 persoane. Curatenie oricand dupa 11:00, pana Vineri 20.11 la 15:00, cand sosesc 4 persoane.');
+  it('never asks for a Sunday when the next guests come after Monday: the cleaning moves to the next week', () => {
+    const thisWeek = weeklyCleaningMessage(COLTEI, '2026-10-25')!;
+    expect(thisWeek).toBe(
+      'Buna seara! Curatenia pentru saptamana 26 octombrie - 1 noiembrie:\n\n' +
+      'Vineri 30.10: ATENTIE, plecare si sosire in aceeasi zi!\n' +
+      'Oaspetii pleaca la 11:00, iar la 15:00 vin 3 persoane.\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 11:30.\n\n' +
+      'Multumesc!'
+    );
+    expect(thisWeek).not.toContain('01.11'); // the Sunday 1 Nov checkout
+    expect(weeklyCleaningMessage(COLTEI, '2026-11-01')).toContain('Oricand intre luni 02.11 si vineri 20.11 (pana la 15:00). Vin 4 persoane.');
   });
 
-  it('says "until tomorrow" for a next-day changeover', () => {
+  it('offers Sunday when the next guests come on Monday, and reminds about it the next week', () => {
+    const stays = [stay('2026-11-13', '2026-11-15', 3), stay('2026-11-16', '2026-11-18', 2)];
+    expect(weeklyCleaningMessage(stays, '2026-11-08')).toContain(
+      'Oricand intre duminica 15.11 (dupa 11:00) si luni 16.11 (pana la 15:00). Vin 2 persoane.'
+    );
+    expect(weeklyCleaningMessage(stays, '2026-11-15')).toContain(
+      '1. Daca nu ati facut-o deja: apartamentul e liber din duminica 15.11 si trebuie sa fie gata luni 16.11 (pana la 15:00). Vin 2 persoane.'
+    );
+  });
+
+  it('opens a Sunday checkout with no next booking on Monday', () => {
+    const stays = [stay('2026-11-13', '2026-11-15', 3)];
+    expect(weeklyCleaningMessage(stays, '2026-11-08')).not.toMatch(/15\.11/);
+    expect(weeklyCleaningMessage(stays, '2026-11-15')).toContain('Oricand de luni 16.11 incolo. Nu urmeaza alta rezervare deocamdata.');
+  });
+
+  it('gives a weekday checkout its window from the checkout hour, numbered when there are several', () => {
     const msg = weeklyCleaningMessage([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-17', '2026-11-19', 4)], '2026-11-15')!;
-    expect(msg).toContain('Luni 16.11: check-out la 11:00, pleaca 3 persoane. Curatenia trebuie terminata pana maine, Marti 17.11, la 15:00, cand sosesc 4 persoane.');
+    expect(msg).toContain('1. Oricand intre luni 16.11 (dupa 11:00) si marti 17.11 (pana la 15:00). Vin 4 persoane.');
+    expect(msg).toContain('2. Oricand de joi 19.11 (dupa 11:00) incolo. Nu urmeaza alta rezervare deocamdata.');
   });
 
-  it('sends nothing for a week with no checkout and no arrival to prepare for', () => {
-    expect(weeklyCleaningMessage(COLTEI, '2026-11-01')).toBeNull();
+  it('sends nothing for a week with no cleaning to do', () => {
+    expect(weeklyCleaningMessage(COLTEI, '2026-11-08')).toBeNull();
     expect(weeklyCleaningMessage([stay('2026-11-12', '2026-11-30', 4)], '2026-11-15')).toBeNull(); // mid-stay all week
   });
 
-  it('lists an arrival whose cleaning window opened last week, even with no checkout this week', () => {
+  it('reminds about a cleaning whose window opened in an earlier week', () => {
     expect(weeklyCleaningMessage([stay('2026-11-10', '2026-11-13', 3), stay('2026-11-19', '2026-11-24', 4)], '2026-11-15')).toBe(
-      'Buna seara! Programul pentru saptamana 16-22 noiembrie:\n\n' +
-      'O curatenie: pana Joi 19.11 (daca nu e deja facuta).\n\n' +
-      'Joi 19.11: sosesc 4 persoane, check-in la 15:00. Apartamentul e liber din Vineri 13.11 (check-out la 11:00), ' +
-      'deci curatenia trebuie facuta pana Joi 19.11 la 15:00, daca nu ati facut-o deja.\n\n' +
+      'Buna seara! Curatenia pentru saptamana 16-22 noiembrie:\n\n' +
+      'Daca nu ati facut-o deja: apartamentul e liber din vineri 13.11 si trebuie sa fie gata joi 19.11 (pana la 15:00). ' +
+      'Vin 4 persoane.\n\n' +
       'Multumesc!'
     );
   });
 
-  it('shows children only when they were recorded, and copes with a missing guest count', () => {
+  it('counts only the arriving guests, with children when recorded, and copes with a missing count', () => {
     const msg = weeklyCleaningMessage([
-      stay('2026-11-10', '2026-11-12', 5, { adults: 2, children: 3 }),
-      stay('2026-11-13', '2026-11-15', 0),
+      stay('2026-11-09', '2026-11-10', 2),
+      stay('2026-11-11', '2026-11-12', 5, { adults: 2, children: 3 }),
+      stay('2026-11-13', '2026-11-14', 0),
     ], '2026-11-08')!;
-    expect(msg).toContain('pleaca 5 persoane (2 adulti, 3 copii)');
-    expect(msg).toContain('sosesc oaspeti (numarul de persoane nu este trecut), check-in la 15:00');
+    expect(msg).toContain('si miercuri 11.11 (pana la 15:00). Vin 5 persoane (2 adulti, 3 copii).');
+    expect(msg).toContain('si vineri 13.11 (pana la 15:00). Vin oaspeti (numarul de persoane nu este trecut).');
+    expect(msg).not.toContain('pleaca');
+    expect(weeklyCleaningMessage([stay('2026-11-09', '2026-11-10', 2), stay('2026-11-11', '2026-11-12', 1)], '2026-11-08'))
+      .toContain('Vine 1 persoana.');
+  });
+
+  it('still announces a first booking that follows no checkout', () => {
+    const msg = weeklyCleaningMessage([stay('2026-11-18', '2026-11-20', 2)], '2026-11-15')!;
+    expect(msg).toContain('1. Apartamentul trebuie sa fie gata miercuri 18.11 (pana la 15:00). Vin 2 persoane.');
+    expect(msg).toContain('2. Oricand de vineri 20.11 (dupa 11:00) incolo. Nu urmeaza alta rezervare deocamdata.');
   });
 
   it('does not stretch a window to a reservation months away', () => {
     const msg = weeklyCleaningMessage([stay('2026-12-26', '2026-12-30', 3), stay('2027-04-18', '2027-04-25', 5)], '2026-12-27')!;
-    expect(msg).toContain('urmatorii oaspeti sosesc abia Duminica 18.04.');
+    expect(msg).toContain('Oricand de miercuri 30.12 (dupa 11:00) incolo. Urmatorii oaspeti vin abia duminica 18.04.');
   });
 });
 
@@ -89,35 +118,34 @@ describe('agreed arrival and departure times', () => {
   it('gives the cleaner the extra time of a late arrival on a changeover day', () => {
     const stays = [stay('2026-10-22', '2026-10-25', 4), stay('2026-10-25', '2026-10-30', 3, { arrivalTime: '19:00' })];
     expect(weeklyCleaningMessage(stays, '2026-10-18')).toContain(
-      'Check-out la 11:00: pleaca 4 persoane. Sosire anuntata pe la 19:00: sosesc 3 persoane.\n' +
-      'Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la 19:00.\n\n'
+      'Oaspetii pleaca la 11:00, iar pe la 19:00 vin 3 persoane (au anuntat sosirea mai tarziu).\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 19:00.\n\n'
     );
   });
 
   it('extends a normal window to the announced arrival and says so', () => {
     const msg = weeklyCleaningMessage([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-17', '2026-11-19', 4, { arrivalTime: '20:30' })], '2026-11-15')!;
-    expect(msg).toContain('pana maine, Marti 17.11, la 20:30, cand sosesc 4 persoane (au anuntat sosirea mai tarziu).');
-    expect(msg).toContain('Marti 17.11: sosesc 4 persoane, sosire anuntata pe la 20:30.');
+    expect(msg).toContain('Oricand intre luni 16.11 (dupa 11:00) si marti 17.11 (pana la 20:30, au anuntat sosirea mai tarziu). Vin 4 persoane.');
+    expect(msg).not.toContain('sosesc'); // no separate arrival lines
   });
 
   it('pulls the deadline forward for an early arrival and flags it', () => {
     const msg = weeklyCleaningMessage([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-18', '2026-11-20', 2, { arrivalTime: '10:00' })], '2026-11-15')!;
-    expect(msg).toContain('pana Miercuri 18.11 la 10:00, cand sosesc 2 persoane (mai devreme decat de obicei).');
-    expect(msg).toContain('Miercuri 18.11: ATENTIE, sosesc 2 persoane mai devreme decat de obicei, la 10:00. Apartamentul trebuie sa fie gata pana atunci.');
+    expect(msg).toContain('Oricand intre luni 16.11 (dupa 11:00) si miercuri 18.11 (pana la 10:00, mai devreme decat de obicei). Vin 2 persoane.');
   });
 
   it('shortens a changeover window for a late departure', () => {
     const stays = [stay('2026-10-22', '2026-10-25', 4, { departureTime: '13:00' }), stay('2026-10-25', '2026-10-30', 3)];
     expect(weeklyCleaningMessage(stays, '2026-10-18')).toContain(
-      'Check-out la 13:00: pleaca 4 persoane. Check-in la 15:00: sosesc 3 persoane.\n' +
-      'Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 13:30.'
+      'Oaspetii pleaca la 13:00, iar la 15:00 vin 3 persoane.\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 13:30.'
     );
   });
 
   it('hands a clash (new guests before the old ones leave) back to the owner', () => {
     const stays = [stay('2026-10-22', '2026-10-25', 4), stay('2026-10-25', '2026-10-30', 3, { arrivalTime: '10:00' })];
     expect(weeklyCleaningMessage(stays, '2026-10-18')).toContain(
-      'Check-out la 11:00: pleaca 4 persoane. Dar oaspetii noi (3 persoane) vor sa ajunga la 10:00, inainte de check-out. Va sun ca sa ne organizam.'
+      'Oaspetii pleaca la 11:00, dar cei noi (3 persoane) vor sa ajunga la 10:00, inainte de plecare. Va sun ca sa ne organizam.'
     );
   });
 });
@@ -126,25 +154,25 @@ describe('cleaningReminder', () => {
   it('reminds on the morning of a same-day changeover, any day of the week', () => {
     expect(cleaningReminder(COLTEI, '2026-10-25')).toBe(
       'Buna dimineata! Va reamintesc:\n\n' +
-      'Azi, Duminica 25.10, avem plecare si sosire in aceeasi zi.\n' +
-      'Check-out la 11:00: pleaca 4 persoane. Check-in la 15:00: sosesc 3 persoane.\n' +
-      'Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 11:30.\n\n' +
+      'Azi, duminica 25.10, avem plecare si sosire in aceeasi zi.\n' +
+      'Oaspetii pleaca la 11:00, iar la 15:00 vin 3 persoane.\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 11:30.\n\n' +
       'Multumesc!'
     );
-    expect(cleaningReminder(COLTEI, '2026-10-30')).toContain('Azi, Vineri 30.10, avem plecare si sosire in aceeasi zi');
+    expect(cleaningReminder(COLTEI, '2026-10-30')).toContain('Azi, vineri 30.10, avem plecare si sosire in aceeasi zi');
   });
 
   it('reminds on a Saturday or Sunday check-in the day after a checkout', () => {
     const friToSat = [stay('2026-11-04', '2026-11-06', 3), stay('2026-11-07', '2026-11-09', 4)];
     expect(cleaningReminder(friToSat, '2026-11-07')).toBe(
       'Buna dimineata! Va reamintesc:\n\n' +
-      'Azi, Sambata 07.11, sosesc 4 persoane, check-in la 15:00. ' +
+      'Azi, sambata 07.11, sosesc 4 persoane, check-in la 15:00. ' +
       'Oaspetii de dinainte au avut check-out ieri la 11:00. Daca nu s-a apucat curatenia ieri, va rog sa fie gata azi pana la 15:00.\n\n' +
       'Multumesc!'
     );
     const satToSun = [stay('2026-11-05', '2026-11-07', 3), stay('2026-11-08', '2026-11-10', 2, { arrivalTime: '18:00' })];
     expect(cleaningReminder(satToSun, '2026-11-08')).toContain(
-      'Azi, Duminica 08.11, sosesc 2 persoane, sosire anuntata pe la 18:00. Oaspetii de dinainte au avut check-out ieri la 11:00.'
+      'Azi, duminica 08.11, sosesc 2 persoane, sosire anuntata pe la 18:00. Oaspetii de dinainte au avut check-out ieri la 11:00.'
     );
   });
 
@@ -152,21 +180,21 @@ describe('cleaningReminder', () => {
     const stays = [stay('2026-11-09', '2026-11-11', 3), stay('2026-11-12', '2026-11-14', 4, { arrivalTime: '09:00' })];
     expect(cleaningReminder(stays, '2026-11-11')).toBe(
       'Buna dimineata! Va reamintesc:\n\n' +
-      'Maine, Joi 12.11, sosesc 4 persoane mai devreme decat de obicei, la 09:00. ' +
+      'Maine, joi 12.11, sosesc 4 persoane mai devreme decat de obicei, la 09:00. ' +
       'Azi e check-out la 11:00, deci curatenia trebuie facuta azi dupa plecarea oaspetilor sau maine pana la 09:00.\n\n' +
       'Multumesc!'
     );
     expect(cleaningReminder(stays, '2026-11-12')).toContain(
-      'Azi, Joi 12.11, sosesc 4 persoane mai devreme decat de obicei, la 09:00. Va rog ca apartamentul sa fie gata pana la 09:00.'
+      'Azi, joi 12.11, sosesc 4 persoane mai devreme decat de obicei, la 09:00. Va rog ca apartamentul sa fie gata pana la 09:00.'
     );
   });
 
   it('warns the day before when an early arrival lands on a changeover day', () => {
     const stays = [stay('2026-11-09', '2026-11-12', 3), stay('2026-11-12', '2026-11-14', 4, { arrivalTime: '13:00' })];
     expect(cleaningReminder(stays, '2026-11-11')).toContain(
-      'Maine, Joi 12.11, avem plecare si sosire in aceeasi zi, iar oaspetii noi vin mai devreme.\n' +
-      'Check-out la 11:00: pleaca 3 persoane. Sosire mai devreme decat de obicei, la 13:00: sosesc 4 persoane.\n' +
-      'Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la 13:00. Va rog sa veniti pe la 11:30.'
+      'Maine, joi 12.11, avem plecare si sosire in aceeasi zi, iar oaspetii noi vin mai devreme.\n' +
+      'Oaspetii pleaca la 11:00, iar la 13:00 vin 4 persoane (mai devreme decat de obicei).\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 13:00. Va rog sa veniti pe la 11:30.'
     );
   });
 
@@ -184,20 +212,15 @@ describe('edge cases', () => {
   it('reads an arrival before 06:00 as after midnight: more time, not an early arrival', () => {
     const stays = [stay('2026-10-22', '2026-10-25', 4), stay('2026-10-25', '2026-10-30', 3, { arrivalTime: '01:30' })];
     expect(weeklyCleaningMessage(stays, '2026-10-18')).toContain(
-      'Check-out la 11:00: pleaca 4 persoane. Sosire anuntata pe la 01:30 noaptea: sosesc 3 persoane.\n' +
-      'Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la 01:30 noaptea.\n\n'
+      'Oaspetii pleaca la 11:00, iar pe la 01:30 noaptea vin 3 persoane (au anuntat sosirea mai tarziu).\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 01:30 noaptea.\n\n'
     );
     expect(cleaningReminder(stays, '2026-10-24')).toBeNull(); // no "early arrival tomorrow" alarm
   });
 
   it('treats an arrival typed as the standard time like an empty field', () => {
     const msg = weeklyCleaningMessage([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-17', '2026-11-19', 4, { arrivalTime: '15:00' })], '2026-11-15')!;
-    expect(msg).toContain('Marti 17.11: sosesc 4 persoane, check-in la 15:00.');
-  });
-
-  it('carries a Sunday checkout into a Monday arrival across the week boundary', () => {
-    const msg = weeklyCleaningMessage([stay('2026-11-13', '2026-11-15', 3), stay('2026-11-16', '2026-11-18', 2)], '2026-11-08')!;
-    expect(msg).toContain('Duminica 15.11: check-out la 11:00, pleaca 3 persoane. Curatenia trebuie terminata pana maine, Luni 16.11, la 15:00, cand sosesc 2 persoane.');
+    expect(msg).toContain('si marti 17.11 (pana la 15:00). Vin 4 persoane.');
   });
 
   it('labels a week that crosses the new year', () => {
@@ -212,12 +235,12 @@ describe('edge cases', () => {
     ];
     expect(cleaningReminder(stays, '2026-11-11')).toBe(
       'Buna dimineata! Va reamintesc:\n\n' +
-      'Azi, Miercuri 11.11, avem plecare si sosire in aceeasi zi.\n' +
-      'Check-out la 11:00: pleaca 3 persoane. Check-in la 15:00: sosesc 2 persoane.\n' +
-      'Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 11:30.\n\n' +
-      'Maine, Joi 12.11, avem plecare si sosire in aceeasi zi, iar oaspetii noi vin mai devreme.\n' +
-      'Check-out la 11:00: pleaca 2 persoane. Sosire mai devreme decat de obicei, la 13:00: sosesc 4 persoane.\n' +
-      'Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la 13:00. Va rog sa veniti pe la 11:30.\n\n' +
+      'Azi, miercuri 11.11, avem plecare si sosire in aceeasi zi.\n' +
+      'Oaspetii pleaca la 11:00, iar la 15:00 vin 2 persoane.\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 15:00. Va rog sa veniti pe la 11:30.\n\n' +
+      'Maine, joi 12.11, avem plecare si sosire in aceeasi zi, iar oaspetii noi vin mai devreme.\n' +
+      'Oaspetii pleaca la 11:00, iar la 13:00 vin 4 persoane (mai devreme decat de obicei).\n' +
+      'Curatenia se face dupa plecarea lor si trebuie terminata pana la 13:00. Va rog sa veniti pe la 11:30.\n\n' +
       'Multumesc!'
     );
   });

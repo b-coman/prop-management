@@ -1,10 +1,12 @@
 // src/lib/cleaning-schedule.ts
-// The weekly cleaning schedule a property's cleaner gets on Sunday evening.
+// The messages a property's cleaner gets: the Sunday-evening schedule and the morning reminders.
 //
-// It covers next Monday to Sunday: which days she cleans, how long each cleaning window is, and
-// how many guests to prepare for. A cleaning starts at a checkout and has to be finished by the
-// next check-in. When both fall on the same day the window is only the gap between checkout and
-// check-in time (4 hours at Coltei, about a fifth of its changeovers), so it gets an attention note.
+// The Sunday message covers next Monday to Sunday as a list of cleanings. A cleaning is the window
+// from a checkout to the next check-in, and each one says from when to when and how many guests
+// arrive (she prepares beds for them; how many leave doesn't matter to her). She works on a Sunday
+// only when guests arrive that Sunday or on Monday, so after any other Sunday checkout the window
+// opens on Monday. When checkout and check-in fall on the same day the window is only the gap
+// between them (4 hours at Coltei, about a fifth of its changeovers), so it gets an attention note.
 // Those days, weekend check-ins right after a checkout, and early arrivals also get a reminder.
 //
 // Times agreed with a guest move the window: a late arrival gives the cleaner the extra time (the
@@ -54,6 +56,16 @@ export function dayLabel(ymd: string): string {
   return `${DAYS[weekday(ymd)]} ${ymd.slice(8, 10)}.${ymd.slice(5, 7)}`;
 }
 
+/** "duminica 06.12": a day inside a sentence, where Romanian writes it in lower case. */
+function dayName(ymd: string): string {
+  const label = dayLabel(ymd);
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+function capital(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function weekLabel(start: string, end: string): string {
   const day = (ymd: string) => String(parseInt(ymd.slice(8, 10), 10));
   const month = (ymd: string) => MONTHS[parseInt(ymd.slice(5, 7), 10) - 1];
@@ -87,10 +99,6 @@ function arrive(s: CleaningStay): string {
   return `${p.count === 1 ? 'soseste' : 'sosesc'} ${p.text}`;
 }
 
-function leave(s: CleaningStay): string {
-  return `pleaca ${people(s).text}`;
-}
-
 /** When the guests really arrive / leave: the agreed time, else the booking's standard one. */
 // An announced arrival before 06:00 is the night after the check-in date (a late flight, "ajunge la
 // 1 noaptea"), not a dawn arrival: the guests come later, so the cleaner gets more time, not less.
@@ -114,12 +122,14 @@ function arrivesLate(s: CleaningStay): boolean {
   return !!s.arrivalTime && (arrivesAfterMidnight(s) || s.arrivalTime > clock(s.checkIn));
 }
 
-/** "sosesc 4 persoane", plus why the time differs from the usual check-in when it does. */
-function arrival(s: CleaningStay): string {
-  const one = people(s).count === 1;
-  if (arrivesLate(s)) return `${arrive(s)} (${one ? 'a anuntat' : 'au anuntat'} sosirea mai tarziu)`;
-  if (arrivesEarly(s)) return `${arrive(s)} (mai devreme decat de obicei)`;
-  return arrive(s);
+/** "vin 4 persoane", "vine 1 persoana". */
+function comes(s: CleaningStay): string {
+  const p = people(s);
+  return `${p.count === 1 ? 'vine' : 'vin'} ${p.text}`;
+}
+
+function lateNote(s: CleaningStay): string {
+  return `${people(s).count === 1 ? 'a anuntat' : 'au anuntat'} sosirea mai tarziu`;
 }
 
 export function minutesOf(hm: string): number {
@@ -138,13 +148,6 @@ export function hhmm(totalMinutes: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
-/** "Check-in la 15:00", "Sosire anuntata pe la 19:00", "Sosire mai devreme, la 13:00". */
-function arrivalHeading(s: CleaningStay): string {
-  if (arrivesLate(s)) return `Sosire anuntata pe la ${arrivesAt(s)}`;
-  if (arrivesEarly(s)) return `Sosire mai devreme decat de obicei, la ${arrivesAt(s)}`;
-  return `Check-in la ${arrivesAt(s)}`;
-}
-
 /** "sosesc 4 persoane, check-in la 15:00", "..., sosire anuntata pe la 21:00", "... mai devreme decat de obicei, la 13:00". */
 function arrivalLine(s: CleaningStay): string {
   if (arrivesEarly(s)) return `${arrive(s)} mai devreme decat de obicei, la ${arrivesAt(s)}`;
@@ -152,21 +155,24 @@ function arrivalLine(s: CleaningStay): string {
   return `${arrive(s)}, check-in la ${arrivesAt(s)}`;
 }
 
-/** The body of a same-day changeover note: who leaves, who comes, and the window between.
- *  Guests rarely walk out on the minute, so the cleaner is asked to come half an hour after
- *  check-out, not at it. */
+/** The body of a same-day changeover note: when the guests leave, who comes and when, and the
+ *  window between. Guests rarely walk out on the minute, so the cleaner is asked to come half an
+ *  hour after check-out, not at it. */
 function changeoverText(dep: CleaningStay, arr: CleaningStay): string {
   const from = leavesAt(dep);
   const until = arrivesAt(arr);
   const gap = arrivalMinutes(arr) - minutesOf(from);
   if (gap <= 0) {
-    return `Check-out la ${from}: ${leave(dep)}. Dar oaspetii noi (${people(arr).text}) vor sa ajunga la ${until}, ` +
-      `inainte de check-out. Va sun ca sa ne organizam.`;
+    return `Oaspetii pleaca la ${from}, dar cei noi (${people(arr).text}) vor sa ajunga la ${until}, inainte de plecare. ` +
+      `Va sun ca sa ne organizam.`;
   }
+  const next = arrivesLate(arr) ? `pe la ${until} ${comes(arr)} (${lateNote(arr)})`
+    : arrivesEarly(arr) ? `la ${until} ${comes(arr)} (mai devreme decat de obicei)`
+    : `la ${until} ${comes(arr)}`;
   // Four hours or less (the standard 11:00 to 15:00) is tight enough to ask for a start time.
   const tight = gap <= 240 ? ` Va rog sa veniti pe la ${hhmm(minutesOf(from) + 30)}.` : '';
-  return `Check-out la ${from}: ${leave(dep)}. ${arrivalHeading(arr)}: ${arrive(arr)}.\n` +
-    `Curatenia se face dupa plecarea oaspetilor si trebuie terminata pana la ${until}.${tight}`;
+  return `Oaspetii pleaca la ${from}, iar ${next}.\n` +
+    `Curatenia se face dupa plecarea lor si trebuie terminata pana la ${until}.${tight}`;
 }
 
 export interface DatedStay {
@@ -211,7 +217,7 @@ export function guestsTonight(stays: CleaningStay[], todayYmd: string): boolean 
  */
 export function cleaningReminder(stays: CleaningStay[], todayYmd: string): string | null {
   const dated = datedStays(stays);
-  const today = dayLabel(todayYmd);
+  const today = dayName(todayYmd);
   const tomorrowYmd = addDays(todayYmd, 1);
   const departing = dated.find(s => s.out === todayYmd);
   const arriving = dated.find(s => s.in === todayYmd);
@@ -232,84 +238,89 @@ export function cleaningReminder(stays: CleaningStay[], todayYmd: string): strin
 
   const departingTomorrow = dated.find(s => s.out === tomorrowYmd);
   if (earlyTomorrow && departingTomorrow) {
-    notes.push(`Maine, ${dayLabel(tomorrowYmd)}, avem plecare si sosire in aceeasi zi, iar oaspetii noi vin mai devreme.\n` +
+    notes.push(`Maine, ${dayName(tomorrowYmd)}, avem plecare si sosire in aceeasi zi, iar oaspetii noi vin mai devreme.\n` +
       changeoverText(departingTomorrow.stay, earlyTomorrow.stay));
   } else if (earlyTomorrow) {
     const until = arrivesAt(earlyTomorrow.stay);
     const cleanToday = departing && !arriving
       ? ` Azi e check-out la ${leavesAt(departing.stay)}, deci curatenia trebuie facuta azi dupa plecarea oaspetilor sau maine pana la ${until}.`
       : ` Va rog ca apartamentul sa fie gata pana atunci.`;
-    notes.push(`Maine, ${dayLabel(tomorrowYmd)}, ${arrive(earlyTomorrow.stay)} mai devreme decat de obicei, la ${until}.${cleanToday}`);
+    notes.push(`Maine, ${dayName(tomorrowYmd)}, ${arrive(earlyTomorrow.stay)} mai devreme decat de obicei, la ${until}.${cleanToday}`);
   }
 
   return notes.length ? `Buna dimineata! Va reamintesc:\n\n${notes.join('\n\n')}\n\nMultumesc!` : null;
 }
 
 /**
+ * When the cleaner can start after a checkout. She works on a Sunday only when guests arrive that
+ * Sunday or on Monday (the owner's rule), so after a Sunday checkout with no arrival before Tuesday
+ * the window opens on Monday, with no hour.
+ */
+function cleaningStart(dep: DatedStay, next: DatedStay | undefined): { ymd: string; time: string | null } {
+  if (weekday(dep.out) === 0 && (!next || next.in > addDays(dep.out, 1))) return { ymd: addDays(dep.out, 1), time: null };
+  return { ymd: dep.out, time: leavesAt(dep.stay) };
+}
+
+/** "(pana la 15:00)", plus why when the agreed arrival time moved it. */
+function untilNote(arr: CleaningStay): string {
+  const why = arrivesLate(arr) ? `, ${lateNote(arr)}` : arrivesEarly(arr) ? ', mai devreme decat de obicei' : '';
+  return `(pana la ${arrivesAt(arr)}${why})`;
+}
+
+/** One cleaning: from when to when, and how many guests to prepare for. */
+function windowText(open: { ymd: string; time: string | null }, next: DatedStay | undefined): string {
+  const from = open.time ? `${dayName(open.ymd)} (dupa ${open.time})` : dayName(open.ymd);
+  if (!next) return `Oricand de ${from} incolo. Nu urmeaza alta rezervare deocamdata.`;
+  if (next.in > addDays(open.ymd, 31)) return `Oricand de ${from} incolo. Urmatorii oaspeti vin abia ${dayName(next.in)}.`;
+  return `Oricand intre ${from} si ${dayName(next.in)} ${untilNote(next.stay)}. ${capital(comes(next.stay))}.`;
+}
+
+/**
  * The Sunday message for the week after `todayYmd`, or null when that week needs no cleaning.
- * `calendarUrl` is the property's share-calendar link, appended like the Comarnic cleaner's
- * monthly list.
+ * A cleaning is listed in the week its window opens. If it opened in an earlier week and has to be
+ * done this week, it comes back as a short reminder. `calendarUrl` is the property's share-calendar
+ * link, appended like the Comarnic cleaner's monthly list.
  */
 export function weeklyCleaningMessage(stays: CleaningStay[], todayYmd: string, calendarUrl?: string): string | null {
   const { start, end } = nextWeek(todayYmd);
   const inWeek = (ymd: string) => ymd >= start && ymd <= end;
   const dated = datedStays(stays);
 
-  const departures = dated.filter(s => inWeek(s.out));
-  // A cleaning belongs to the window from a checkout to the next check-in. When guests arrive this
-  // week but the apartment emptied before Monday, that cleaning was announced last Sunday and may
-  // not be done yet, so it is listed again ("carried") with its deadline.
-  const carried = new Map<DatedStay, DatedStay>(); // arrival -> the stay that emptied the apartment
-  for (const arr of dated.filter(s => inWeek(s.in))) {
-    const before = dated.filter(s => s.out <= arr.in && s !== arr);
-    const prev = before[before.length - 1];
-    if (prev && prev.out < start) carried.set(arr, prev);
-  }
-  if (departures.length === 0 && carried.size === 0) return null;
-
-  const blocks: string[] = [];
-  for (let day = start; day <= end; day = addDays(day, 1)) {
-    const dep = departures.find(s => s.out === day);
-    const arr = dated.find(s => s.in === day);
-    const label = dayLabel(day);
-
-    if (dep && arr) {
-      blocks.push(`${label}: ATENTIE, plecare si sosire in aceeasi zi!\n${changeoverText(dep.stay, arr.stay)}`);
-    } else if (dep) {
-      const from = leavesAt(dep.stay);
-      const next = dated.find(s => s.in > day);
-      let window: string;
-      if (!next) {
-        window = `Curatenie oricand dupa ${from}, nu urmeaza alta rezervare deocamdata.`;
-      } else if (next.in > addDays(day, 31)) {
-        window = `Curatenie oricand dupa ${from}, urmatorii oaspeti sosesc abia ${dayLabel(next.in)}.`;
-      } else if (next.in === addDays(day, 1)) {
-        window = `Curatenia trebuie terminata pana maine, ${dayLabel(next.in)}, la ${arrivesAt(next.stay)}, cand ${arrival(next.stay)}.`;
-      } else {
-        window = `Curatenie oricand dupa ${from}, pana ${dayLabel(next.in)} la ${arrivesAt(next.stay)}, cand ${arrival(next.stay)}.`;
+  const items: { due: string; text: string }[] = [];
+  const checkoutDays = new Set<string>();
+  for (const dep of dated) {
+    if (checkoutDays.has(dep.out)) continue; // overlapping bookings: one cleaning per checkout day
+    checkoutDays.add(dep.out);
+    const next = dated.find(s => s !== dep && s.in >= dep.out);
+    const due = next ? next.in : '9999-12-31';
+    if (next && next.in === dep.out) {
+      if (inWeek(dep.out)) {
+        items.push({ due, text: `${dayLabel(dep.out)}: ATENTIE, plecare si sosire in aceeasi zi!\n${changeoverText(dep.stay, next.stay)}` });
       }
-      blocks.push(`${label}: check-out la ${from}, ${leave(dep.stay)}. ${window}`);
-    } else if (arr) {
-      const until = arrivesAt(arr.stay);
-      const prev = carried.get(arr);
-      const cleaning = prev
-        ? ` Apartamentul e liber din ${dayLabel(prev.out)} (check-out la ${leavesAt(prev.stay)}), deci curatenia trebuie ` +
-          `facuta pana ${dayLabel(arr.in)} la ${until}, daca nu ati facut-o deja.`
-        : arrivesEarly(arr.stay) ? ' Apartamentul trebuie sa fie gata pana atunci.' : '';
-      blocks.push(`${label}: ${arrivesEarly(arr.stay) ? 'ATENTIE, ' : ''}${arrivalLine(arr.stay)}.${cleaning}`);
+      continue;
+    }
+    const open = cleaningStart(dep, next);
+    if (inWeek(open.ymd)) {
+      items.push({ due, text: windowText(open, next) });
+    } else if (next && inWeek(next.in) && open.ymd < start) {
+      items.push({
+        due,
+        text: `Daca nu ati facut-o deja: apartamentul e liber din ${dayName(dep.out)} si trebuie sa fie gata ` +
+          `${dayName(next.in)} ${untilNote(next.stay)}. ${capital(comes(next.stay))}.`,
+      });
     }
   }
+  // A property's very first booking follows no checkout, so no cleaning above names it.
+  for (const s of dated) {
+    if (inWeek(s.in) && !dated.some(d => d !== s && d.out <= s.in)) {
+      items.push({ due: s.in, text: `Apartamentul trebuie sa fie gata ${dayName(s.in)} ${untilNote(s.stay)}. ${capital(comes(s.stay))}.` });
+    }
+  }
+  if (items.length === 0) return null;
+  items.sort((a, b) => a.due.localeCompare(b.due));
 
-  const cleaningDays = [
-    ...[...carried.keys()].map(arr => ({ key: arr.in, text: `pana ${dayLabel(arr.in)} (daca nu e deja facuta)` })),
-    ...departures.map(s => ({ key: s.out, text: dayLabel(s.out) })),
-  ].sort((a, b) => a.key.localeCompare(b.key)).map(c => c.text);
-  const summary = cleaningDays.length === 0
-    ? ''
-    : cleaningDays.length === 1
-      ? `O curatenie: ${cleaningDays[0]}.\n\n`
-      : `${cleaningDays.length} curatenii: ${cleaningDays.slice(0, -1).join(', ')} si ${cleaningDays[cleaningDays.length - 1]}.\n\n`;
-
+  const one = items.length === 1;
+  const body = one ? items[0].text : items.map((item, i) => `${i + 1}. ${item.text}`).join('\n\n');
   const link = calendarUrl ? `\n\nAveti aici calendarul complet: ${calendarUrl}` : '';
-  return `Buna seara! Programul pentru saptamana ${weekLabel(start, end)}:\n\n${summary}${blocks.join('\n\n')}${link}\n\nMultumesc!`;
+  return `Buna seara! ${one ? 'Curatenia' : 'Curateniile'} pentru saptamana ${weekLabel(start, end)}:\n\n${body}${link}\n\nMultumesc!`;
 }
