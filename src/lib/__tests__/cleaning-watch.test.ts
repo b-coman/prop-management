@@ -6,7 +6,6 @@ import type { CleaningStay } from '../cleaning-schedule';
 import { bucharestAt } from '../dates/property-times';
 
 const at = bucharestAt;
-const STD = { checkIn: '15:00', checkOut: '11:00' };
 
 // Stays stored the way the booking form writes them for Coltei: check-in 15:00, check-out 11:00.
 function stay(checkIn: string, checkOut: string, guests: number, extra: Partial<CleaningStay> = {}): CleaningStay {
@@ -22,7 +21,7 @@ const COLTEI = [
   stay('2026-11-20', '2026-11-22', 4),
 ];
 
-const cleanings = buildCleanings(COLTEI, [], STD, '2026-10-01', '2026-11-30');
+const cleanings = buildCleanings(COLTEI, '2026-10-01', '2026-11-30');
 const byKey = (key: string, list: WatchedCleaning[] = cleanings) => list.find(c => c.key === key)!;
 
 const NO_LOCK: WatchSettings = { label: 'Coltei', cleanerName: 'Mihaela', lock: false };
@@ -45,16 +44,9 @@ describe('buildCleanings', () => {
   });
 
   it('puts an after-midnight arrival on the next day', () => {
-    const list = buildCleanings([stay('2026-11-10', '2026-11-12', 2), stay('2026-11-14', '2026-11-16', 2, { arrivalTime: '01:30' })], [], STD, '2026-11-01', '2026-11-30');
+    const list = buildCleanings([stay('2026-11-10', '2026-11-12', 2), stay('2026-11-14', '2026-11-16', 2, { arrivalTime: '01:30' })], '2026-11-01', '2026-11-30');
     expect(list[0].arrivalAt).toEqual(at('2026-11-15', '01:30'));
     expect(list[0].checkInYmd).toBe('2026-11-14');
-  });
-
-  it('treats OTA-blocked nights with no booking as an unconfirmed arrival at the standard time', () => {
-    const list = buildCleanings([stay('2026-11-10', '2026-11-12', 2)], ['2026-11-14', '2026-11-15'], STD, '2026-11-01', '2026-11-30');
-    expect(list[0]).toMatchObject({ key: '2026-11-12', checkInYmd: '2026-11-14', arrivalUnconfirmed: true, arrival: null });
-    expect(list[0].arrivalAt).toEqual(at('2026-11-14', '15:00'));
-    expect(list[1]).toMatchObject({ key: '2026-11-16', departure: null });
   });
 });
 
@@ -83,17 +75,17 @@ describe('scheduledChecks', () => {
   });
 
   it('a next-day changeover: 19:00 on the checkout day', () => {
-    const list = buildCleanings([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-17', '2026-11-19', 4)], [], STD, '2026-11-01', '2026-11-30');
+    const list = buildCleanings([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-17', '2026-11-19', 4)], '2026-11-01', '2026-11-30');
     expect(times(list[0], false)[0]).toEqual(['evening', at('2026-11-16', '19:00').toISOString()]);
   });
 
   it('an early arrival gets no morning check, only the evening before', () => {
-    const list = buildCleanings([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-17', '2026-11-19', 4, { arrivalTime: '09:00' })], [], STD, '2026-11-01', '2026-11-30');
+    const list = buildCleanings([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-17', '2026-11-19', 4, { arrivalTime: '09:00' })], '2026-11-01', '2026-11-30');
     expect(times(list[0], false)).toEqual([['evening', at('2026-11-16', '19:00').toISOString()]]);
   });
 
   it('a same-day changeover with a late arrival: last call at 19:00, not 20:00', () => {
-    const list = buildCleanings([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-16', '2026-11-19', 4, { arrivalTime: '21:00' })], [], STD, '2026-11-01', '2026-11-30');
+    const list = buildCleanings([stay('2026-11-12', '2026-11-16', 3), stay('2026-11-16', '2026-11-19', 4, { arrivalTime: '21:00' })], '2026-11-01', '2026-11-30');
     expect(times(list[0], false)[1]).toEqual(['done', at('2026-11-16', '19:00').toISOString()]);
   });
 
@@ -152,7 +144,7 @@ describe('planCleaning', () => {
   });
 
   it('stays quiet at night', () => {
-    const late = buildCleanings([stay('2026-11-12', '2026-11-16', 3, { departureTime: '21:00' }), stay('2026-11-16', '2026-11-19', 4, { arrivalTime: '23:30' })], [], STD, '2026-11-01', '2026-11-30');
+    const late = buildCleanings([stay('2026-11-12', '2026-11-16', 3, { departureTime: '21:00' }), stay('2026-11-16', '2026-11-19', 4, { arrivalTime: '23:30' })], '2026-11-01', '2026-11-30');
     expect(planCleaning(late[0], {}, null, at('2026-11-16', '22:10'), NO_LOCK)).toEqual([]);
   });
 
@@ -226,7 +218,7 @@ describe('cleanerVisit', () => {
 describe('planLastMinute', () => {
   const weekly = { weekday: 0, time: '17:00' };
   const run = (stays: CleaningStay[], known: string[] | null, now: Date, lock = false, visits = {}) => {
-    const list = buildCleanings(stays, [], STD, '2026-09-01', '2026-12-31');
+    const list = buildCleanings(stays, '2026-09-01', '2026-12-31');
     const checkIns = list.map(c => c.checkInYmd).filter(Boolean) as string[];
     return planLastMinute(list, checkIns, known, {}, visits, now, weekly, lock ? LOCK : NO_LOCK);
   };

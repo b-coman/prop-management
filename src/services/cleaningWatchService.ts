@@ -22,7 +22,7 @@ import {
   type CleaningRecord, type LockEvent, type OwnerMessage, type ShortcutExpectation, type Visit,
   type WatchedCleaning, type WatchSettings, type WeeklySchedule,
 } from '@/lib/cleaning-watch';
-import { loadCleaningInputs, loadStandardTimes } from '@/services/cleaningData';
+import { loadStays } from '@/services/cleaningData';
 import { getSmartlock, getSmartlockLog, nukiConfigured, type NukiSmartlock } from '@/services/nukiClient';
 import { sendCloudTemplate, sendCloudText } from '@/services/whatsappCloud';
 
@@ -269,16 +269,15 @@ async function watchProperty(propertyId: string, config: CleaningWatchConfig, no
   const from = addDays(today, -45);
   const to = addDays(today, 60);
 
-  const [{ stays, otaBlockedNights }, std, lock, watchSnap] = await Promise.all([
-    loadCleaningInputs(propertyId, from, to),
-    loadStandardTimes(propertyId),
+  const [stays, lock, watchSnap] = await Promise.all([
+    loadStays(propertyId),
     readLock(config, now),
     db.collection('cleaningWatch').doc(propertyId).get(),
   ]);
   const watch = watchSnap.data() || {};
   const watchSent = asDates(watch.sent);
 
-  const all = buildCleanings(stays, otaBlockedNights, std, from, to);
+  const all = buildCleanings(stays, from, to);
   // Watched: the arrival is still ahead (or was today), or no arrival follows a recent departure.
   const active = all.filter(c => c.arrivalAt
     ? c.arrivalAt.getTime() > now.getTime() - DAY
@@ -430,13 +429,11 @@ export async function handleCleaningReply(from: string, payload: string): Promis
 
   let text = 'Notat.';
   try {
-    const today = formatBucharestDate(now);
-    const [{ stays, otaBlockedNights }, std, snap] = await Promise.all([
-      loadCleaningInputs(propertyId, addDays(today, -45), addDays(today, 60)),
-      loadStandardTimes(propertyId),
+    const [stays, snap] = await Promise.all([
+      loadStays(propertyId),
       db.collection('cleanings').doc(`${propertyId}_${key}`).get(),
     ]);
-    const c = buildCleanings(stays, otaBlockedNights, std, key, key)[0];
+    const c = buildCleanings(stays, key, key)[0];
     const record = toRecord(snap.data());
     const lock = !!config.nuki?.smartlockId && nukiConfigured();
     const next = c ? nextCheckAt(c, record, lock, now) : null;

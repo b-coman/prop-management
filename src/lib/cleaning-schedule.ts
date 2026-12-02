@@ -10,7 +10,7 @@
 // Times agreed with a guest move the window: a late arrival gives the cleaner the extra time (the
 // owner's rule: she cleans for other owners too), an early one pulls the deadline forward.
 //
-// Pure: the caller passes the stays and the OTA-blocked nights; nothing here reads Firestore.
+// Pure: the caller passes the stays (the property's bookings); nothing here reads Firestore.
 // The helpers that are exported are shared with cleaning-watch.ts, which checks the cleanings happen.
 
 import { formatBucharestDate, getBucharestHourMinute } from '@/lib/dates/property-times';
@@ -175,35 +175,14 @@ export interface DatedStay {
   out: string;
 }
 
-/**
- * Stays as Bucharest calendar dates, sorted by check-in, plus the runs of OTA-blocked nights
- * (YYYY-MM-DD) that no stay covers. Such a run is a reservation not entered yet: it may still
- * need a cleaning, so the messages flag it rather than stay silent. `to` is its checkout date.
- */
-export function prepare(stays: CleaningStay[], otaBlockedNights: string[]) {
-  const dated: DatedStay[] = stays
+/** Stays as Bucharest calendar dates, sorted by check-in. `out` is the checkout date, not a night. */
+export function datedStays(stays: CleaningStay[]): DatedStay[] {
+  return stays
     .map(stay => ({ stay, in: formatBucharestDate(stay.checkIn), out: formatBucharestDate(stay.checkOut) }))
     .filter(s => s.in < s.out)
     .sort((a, b) => a.in.localeCompare(b.in));
-
-  const covered = new Set<string>();
-  for (const s of dated) {
-    for (let night = s.in; night < s.out; night = addDays(night, 1)) covered.add(night);
-  }
-  const unknownRanges: { from: string; to: string }[] = [];
-  for (const night of [...new Set(otaBlockedNights)].filter(n => !covered.has(n)).sort()) {
-    const last = unknownRanges[unknownRanges.length - 1];
-    if (last && last.to === night) last.to = addDays(night, 1);
-    else unknownRanges.push({ from: night, to: addDays(night, 1) });
-  }
-  return { dated, unknownRanges };
 }
 
-/**
- * Whether guests sleep at the property on the night of `todayYmd`: a stay that checked in on or
- * before today and checks out after today, or an OTA-blocked night (a reservation not entered yet).
- * The checkout day itself is not a guest night. Used by the owner's evening lights shortcut.
- */
 /**
  * The night a lights check at `now` is about. The phone runs the check at sunset where the phone is,
  * so abroad it can arrive after midnight in Romania; before 06:00 it means the night that started
@@ -214,9 +193,13 @@ export function lightsNight(now: Date): string {
   return getBucharestHourMinute(now).hour < 6 ? addDays(today, -1) : today;
 }
 
-export function guestsTonight(stays: CleaningStay[], otaBlockedNights: string[], todayYmd: string): boolean {
-  const { dated } = prepare(stays, []);
-  return dated.some(s => s.in <= todayYmd && todayYmd < s.out) || otaBlockedNights.includes(todayYmd);
+/**
+ * Whether guests sleep at the property on the night of `todayYmd`: a booking that checked in on or
+ * before today and checks out after today. The checkout day itself is not a guest night. Used by
+ * the owner's evening lights shortcut.
+ */
+export function guestsTonight(stays: CleaningStay[], todayYmd: string): boolean {
+  return datedStays(stays).some(s => s.in <= todayYmd && todayYmd < s.out);
 }
 
 /**
@@ -226,17 +209,12 @@ export function guestsTonight(stays: CleaningStay[], otaBlockedNights: string[],
  * day after a checkout, when the cleaning can slip into the morning of the arrival; and an early
  * arrival, reminded the day before as well, since a 9:00 arrival leaves no morning to clean in.
  */
-export function cleaningReminder(
-  stays: CleaningStay[],
-  otaBlockedNights: string[],
-  todayYmd: string,
-): string | null {
-  const { dated, unknownRanges } = prepare(stays, otaBlockedNights);
+export function cleaningReminder(stays: CleaningStay[], todayYmd: string): string | null {
+  const dated = datedStays(stays);
   const today = dayLabel(todayYmd);
   const tomorrowYmd = addDays(todayYmd, 1);
   const departing = dated.find(s => s.out === todayYmd);
   const arriving = dated.find(s => s.in === todayYmd);
-  const unconfirmedArrival = !arriving && unknownRanges.some(r => r.from === todayYmd);
   const leftYesterday = dated.find(s => s.out === addDays(todayYmd, -1));
   const weekend = weekday(todayYmd) === 0 || weekday(todayYmd) === 6;
   const earlyTomorrow = dated.find(s => s.in === tomorrowYmd && arrivesEarly(s.stay));
@@ -244,19 +222,12 @@ export function cleaningReminder(
   const notes: string[] = [];
   if (departing && arriving) {
     notes.push(`Azi, ${today}, avem plecare si sosire in aceeasi zi.\n${changeoverText(departing.stay, arriving.stay)}`);
-  } else if (departing && unconfirmedArrival) {
-    const from = leavesAt(departing.stay);
-    notes.push(`Azi, ${today}, check-out la ${from}: ${leave(departing.stay)}. In calendar apare si o rezervare noua ` +
-      `din aceeasi zi, neconfirmata inca. Va rog sa faceti curatenia imediat dupa plecarea oaspetilor; va confirm separat.`);
   } else if (arriving && (arrivesEarly(arriving.stay) || (weekend && leftYesterday))) {
     const until = arrivesAt(arriving.stay);
     const lastCleaning = weekend && leftYesterday
       ? `Oaspetii de dinainte au avut check-out ieri la ${leavesAt(leftYesterday.stay)}. Daca nu s-a apucat curatenia ieri, va rog sa fie gata azi pana la ${until}.`
       : `Va rog ca apartamentul sa fie gata pana la ${until}.`;
     notes.push(`Azi, ${today}, ${arrivalLine(arriving.stay)}. ${lastCleaning}`);
-  } else if (weekend && leftYesterday && unconfirmedArrival) {
-    notes.push(`Azi, ${today}, in calendar apare o rezervare noua, neconfirmata inca, iar oaspetii de dinainte ` +
-      `au plecat ieri. Daca nu s-a apucat curatenia ieri, va rog sa fie gata azi; va confirm separat ora sosirii.`);
   }
 
   const departingTomorrow = dated.find(s => s.out === tomorrowYmd);
@@ -276,19 +247,13 @@ export function cleaningReminder(
 
 /**
  * The Sunday message for the week after `todayYmd`, or null when that week needs no cleaning.
- * `otaBlockedNights` (YYYY-MM-DD) are nights an OTA calendar marks as taken. `calendarUrl` is the
- * property's share-calendar link, appended like the Comarnic cleaner's monthly list.
+ * `calendarUrl` is the property's share-calendar link, appended like the Comarnic cleaner's
+ * monthly list.
  */
-export function weeklyCleaningMessage(
-  stays: CleaningStay[],
-  otaBlockedNights: string[],
-  todayYmd: string,
-  calendarUrl?: string,
-): string | null {
+export function weeklyCleaningMessage(stays: CleaningStay[], todayYmd: string, calendarUrl?: string): string | null {
   const { start, end } = nextWeek(todayYmd);
   const inWeek = (ymd: string) => ymd >= start && ymd <= end;
-  const { dated, unknownRanges } = prepare(stays, otaBlockedNights);
-  const unknownThisWeek = unknownRanges.filter(r => r.from <= end && r.to >= start);
+  const dated = datedStays(stays);
 
   const departures = dated.filter(s => inWeek(s.out));
   // A cleaning belongs to the window from a checkout to the next check-in. When guests arrive this
@@ -300,7 +265,7 @@ export function weeklyCleaningMessage(
     const prev = before[before.length - 1];
     if (prev && prev.out < start) carried.set(arr, prev);
   }
-  if (departures.length === 0 && carried.size === 0 && unknownThisWeek.length === 0) return null;
+  if (departures.length === 0 && carried.size === 0) return null;
 
   const blocks: string[] = [];
   for (let day = start; day <= end; day = addDays(day, 1)) {
@@ -313,15 +278,8 @@ export function weeklyCleaningMessage(
     } else if (dep) {
       const from = leavesAt(dep.stay);
       const next = dated.find(s => s.in > day);
-      const nextUnknown = unknownRanges.find(r => r.from >= day);
       let window: string;
-      if (nextUnknown && nextUnknown.from === day && (!next || nextUnknown.from < next.in)) {
-        window = `ATENTIE: tot azi apare o rezervare noua in calendar, neconfirmata inca. ` +
-          `Va rog sa faceti curatenia imediat dupa plecarea oaspetilor; va confirm separat.`;
-      } else if (nextUnknown && (!next || nextUnknown.from < next.in)) {
-        window = `Curatenie dupa ${from}. Din ${dayLabel(nextUnknown.from)} apare ocupat in calendar ` +
-          `(rezervare neconfirmata, va confirm separat), deci ar fi bine ca pana atunci curatenia sa fie gata.`;
-      } else if (!next) {
+      if (!next) {
         window = `Curatenie oricand dupa ${from}, nu urmeaza alta rezervare deocamdata.`;
       } else if (next.in > addDays(day, 31)) {
         window = `Curatenie oricand dupa ${from}, urmatorii oaspeti sosesc abia ${dayLabel(next.in)}.`;
@@ -340,13 +298,6 @@ export function weeklyCleaningMessage(
         : arrivesEarly(arr.stay) ? ' Apartamentul trebuie sa fie gata pana atunci.' : '';
       blocks.push(`${label}: ${arrivesEarly(arr.stay) ? 'ATENTIE, ' : ''}${arrivalLine(arr.stay)}.${cleaning}`);
     }
-  }
-
-  for (const r of unknownThisWeek) {
-    blocks.push(
-      `ATENTIE: ${dayLabel(r.from)} - ${dayLabel(r.to)} apare ocupat in calendar, ` +
-      `dar nu am inca detaliile rezervarii. Va confirm separat daca e nevoie de curatenie.`
-    );
   }
 
   const cleaningDays = [

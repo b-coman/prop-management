@@ -13,7 +13,7 @@
 // Pure: no Firestore, no network; `now` is passed in.
 
 import {
-  addDays, arrivesAfterMidnight, arrivesAt, dayLabel, hhmm, leavesAt, minutesOf, nextWeek, people, prepare,
+  addDays, arrivesAfterMidnight, arrivesAt, datedStays, dayLabel, hhmm, leavesAt, minutesOf, nextWeek, people,
   type CleaningStay,
 } from '@/lib/cleaning-schedule';
 import { bucharestAt, formatBucharestDate, getBucharestHourMinute } from '@/lib/dates/property-times';
@@ -34,27 +34,18 @@ const MIN_VISIT = 20 * MINUTE;
 /** A visit with no end seen is reported after this long. */
 const OPEN_VISIT_REPORT = 6 * HOUR;
 
-export interface StandardTimes {
-  /** "15:00" */
-  checkIn: string;
-  /** "11:00" */
-  checkOut: string;
-}
-
 /** One cleaning: from a departure to the next arrival. */
 export interface WatchedCleaning {
   /** The departure date, YYYY-MM-DD. Identifies the cleaning. */
   key: string;
   departureAt: Date;
-  /** null when the apartment empties at the end of OTA-blocked nights with no booking entered. */
-  departure: CleaningStay | null;
+  departure: CleaningStay;
   /** The check-in date as booked; labels use it so "Joi 22.10, 01:30 noaptea" reads right. */
   checkInYmd: string | null;
   /** When the next guests really arrive (agreed time, else standard check-in). */
   arrivalAt: Date | null;
+  /** null when no booking follows yet. */
   arrival: CleaningStay | null;
-  /** The next arrival is OTA-blocked nights with no booking entered yet. */
-  arrivalUnconfirmed: boolean;
 }
 
 /** A Nuki log line: `action` 1 unlock, 2 lock, 3 unlatch, 4/5 lock 'n' go; `state` 0 is success. */
@@ -164,31 +155,16 @@ function arrivalInstant(s: CleaningStay, checkInYmd: string): Date {
   return bucharestAt(arrivesAfterMidnight(s) ? addDays(checkInYmd, 1) : checkInYmd, s.arrivalTime);
 }
 
-/**
- * The cleanings whose departure falls between `fromYmd` and `toYmd`, each paired with the next
- * arrival. OTA-blocked nights with no booking count as a stay at the standard times, so an
- * unentered reservation still gets its cleaning watched.
- */
-export function buildCleanings(
-  stays: CleaningStay[],
-  otaBlockedNights: string[],
-  std: StandardTimes,
-  fromYmd: string,
-  toYmd: string,
-): WatchedCleaning[] {
-  const { dated, unknownRanges } = prepare(stays, otaBlockedNights);
-  const arrivals = [
-    ...dated.map(s => ({ checkInYmd: s.in, at: arrivalInstant(s.stay, s.in), stay: s.stay as CleaningStay | null })),
-    ...unknownRanges.map(r => ({ checkInYmd: r.from, at: bucharestAt(r.from, std.checkIn), stay: null })),
-  ].sort((a, b) => a.checkInYmd.localeCompare(b.checkInYmd));
-  const departures = [
-    ...dated.map(s => ({
+/** The cleanings whose departure falls between `fromYmd` and `toYmd`, each paired with the next arrival. */
+export function buildCleanings(stays: CleaningStay[], fromYmd: string, toYmd: string): WatchedCleaning[] {
+  const dated = datedStays(stays);
+  const arrivals = dated.map(s => ({ checkInYmd: s.in, at: arrivalInstant(s.stay, s.in), stay: s.stay }));
+  const departures = dated
+    .map(s => ({
       ymd: s.out,
       at: s.stay.departureTime ? bucharestAt(s.out, s.stay.departureTime) : s.stay.checkOut,
-      stay: s.stay as CleaningStay | null,
-    })),
-    ...unknownRanges.map(r => ({ ymd: r.to, at: bucharestAt(r.to, std.checkOut), stay: null })),
-  ]
+      stay: s.stay,
+    }))
     .filter(d => d.ymd >= fromYmd && d.ymd <= toYmd)
     .sort((a, b) => a.ymd.localeCompare(b.ymd));
 
@@ -205,7 +181,6 @@ export function buildCleanings(
       checkInYmd: next?.checkInYmd ?? null,
       arrivalAt: next?.at ?? null,
       arrival: next?.stay ?? null,
-      arrivalUnconfirmed: !!next && !next.stay,
     });
   }
   return cleanings;
@@ -317,10 +292,10 @@ function capital(s: string): string {
 
 /** "sosesc 4 persoane pe la 21:00", "soseste 1 persoana la 15:00". */
 function whoArrives(c: WatchedCleaning): string {
-  if (!c.arrival) return `apare o rezervare noua in calendar (fara detalii inca), check-in de la ${clock(c.arrivalAt!)}`;
-  const p = people(c.arrival);
+  const arrival = c.arrival!;
+  const p = people(arrival);
   const verb = p.count === 1 ? 'soseste' : 'sosesc';
-  const at = c.arrival.arrivalTime ? `pe la ${arrivesAt(c.arrival)}` : `la ${arrivesAt(c.arrival)}`;
+  const at = arrival.arrivalTime ? `pe la ${arrivesAt(arrival)}` : `la ${arrivesAt(arrival)}`;
   return `${verb} ${p.text} ${at}`;
 }
 
@@ -333,7 +308,7 @@ function arrivalSentence(c: WatchedCleaning, todayYmd: string): string {
 
 /** Where the apartment stands since the departure. */
 function sinceDeparture(c: WatchedCleaning, todayYmd: string, now: Date): string {
-  const at = c.departure ? leavesAt(c.departure) : clock(c.departureAt);
+  const at = leavesAt(c.departure);
   if (c.key === todayYmd) {
     return now.getTime() >= c.departureAt.getTime()
       ? `Oaspetii de dinainte au plecat azi la ${at}`
@@ -345,7 +320,7 @@ function sinceDeparture(c: WatchedCleaning, todayYmd: string, now: Date): string
 function checkMessage(c: WatchedCleaning, check: CheckKind, now: Date, s: WatchSettings): OwnerMessage {
   const todayYmd = formatBucharestDate(now);
   const name = s.cleanerName;
-  const D = c.departure ? leavesAt(c.departure) : clock(c.departureAt);
+  const D = leavesAt(c.departure);
   const comeAt = hhmm(minutesOf(D) + 30);
   const arrivalPart = arrivalSentence(c, todayYmd);
   const base = { cleaningKey: c.key, key: check, kind: 'question' as const };
@@ -493,7 +468,7 @@ export function planLastMinute(
     if (records[c.key]?.sent?.[key]) continue;
     const urgent = c.arrivalAt.getTime() - now.getTime() <= 48 * HOUR ? 'URGENT: ' : '';
     const arrival = arrivalSentence(c, today);
-    const D = c.departure ? leavesAt(c.departure) : clock(c.departureAt);
+    const D = leavesAt(c.departure);
     const visit = visits[c.key];
     const record = records[c.key] ?? {};
 

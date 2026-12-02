@@ -45,8 +45,8 @@ import { loggers } from '@/lib/logger';
 import { formatBucharestDate, getBucharestDay, getBucharestMonth } from '@/lib/dates/property-times';
 import { markOutboxSent } from '@/services/outboxService';
 import { getPropertySecrets } from '@/lib/property-secrets';
-import { cleaningReminder, guestsTonight, lightsNight, nextWeek, weeklyCleaningMessage } from '@/lib/cleaning-schedule';
-import { loadCleaningInputs } from '@/services/cleaningData';
+import { cleaningReminder, guestsTonight, lightsNight, weeklyCleaningMessage } from '@/lib/cleaning-schedule';
+import { loadStays } from '@/services/cleaningData';
 import { recordShortcutCall } from '@/services/cleaningWatchService';
 
 const logger = loggers.adminBookings;
@@ -360,8 +360,7 @@ async function dailyMessages(req: NextRequest, propertyId: string): Promise<Next
 // ============================================================
 
 // Messages to the cleaner built in src/lib/cleaning-schedule.ts: the Sunday-evening schedule for
-// next Monday to Sunday, and the morning reminder on days she must not miss. OTA-blocked nights go
-// in too, so a reservation not entered yet still shows up as "to confirm".
+// next Monday to Sunday, and the morning reminder on days she must not miss.
 
 function requestedDay(req: NextRequest): string {
   const dateParam = req.nextUrl.searchParams.get('date');
@@ -370,16 +369,13 @@ function requestedDay(req: NextRequest): string {
 
 async function weeklySchedule(req: NextRequest, propertyId: string, calUrl?: string): Promise<NextResponse> {
   const todayYmd = requestedDay(req);
-  const { start, end } = nextWeek(todayYmd);
-  const { stays, otaBlockedNights } = await loadCleaningInputs(propertyId, start, end);
-  const text = weeklyCleaningMessage(stays, otaBlockedNights, todayYmd, calUrl) ?? 'none';
+  const text = weeklyCleaningMessage(await loadStays(propertyId), todayYmd, calUrl) ?? 'none';
   return new NextResponse(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
 async function morningReminder(req: NextRequest, propertyId: string): Promise<NextResponse> {
   const todayYmd = requestedDay(req);
-  const { stays, otaBlockedNights } = await loadCleaningInputs(propertyId, todayYmd, todayYmd);
-  const text = cleaningReminder(stays, otaBlockedNights, todayYmd) ?? 'none';
+  const text = cleaningReminder(await loadStays(propertyId), todayYmd) ?? 'none';
   return new NextResponse(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
@@ -392,8 +388,7 @@ async function morningReminder(req: NextRequest, propertyId: string): Promise<Ne
 // on, so a fault never leaves arriving guests in the dark.
 async function guestsTonightOp(req: NextRequest, propertyId: string): Promise<NextResponse> {
   const todayYmd = req.nextUrl.searchParams.get('date') ? requestedDay(req) : lightsNight(new Date());
-  const { stays, otaBlockedNights } = await loadCleaningInputs(propertyId, todayYmd, todayYmd);
-  const answer = guestsTonight(stays, otaBlockedNights, todayYmd) ? 'yes' : 'no';
+  const answer = guestsTonight(await loadStays(propertyId), todayYmd) ? 'yes' : 'no';
   return new NextResponse(answer, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
