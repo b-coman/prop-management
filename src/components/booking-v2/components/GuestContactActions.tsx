@@ -48,6 +48,7 @@ import { trackUiEvent } from '@/lib/tracking';
 import { trackMetaContact } from '@/lib/meta-tracking';
 import { format } from 'date-fns';
 import { ro } from 'date-fns/locale';
+import { readRefusal } from '../utils/refusal';
 
 /** Where on the page the control was pressed. Reported so the dead-end rescue can be counted apart. */
 export type TalkPosition = 'summary_panel' | 'mobile_bar' | 'mobile_header' | 'unavailable_dates' | 'entry_bar';
@@ -88,7 +89,7 @@ function waDigits(phone: string): string {
   return phone.replace(/\D/g, '');
 }
 
-export type TalkVariant = 'general' | 'unavailable' | 'no-dates';
+export type TalkVariant = 'general' | 'unavailable' | 'min-stay' | 'no-dates';
 
 /** Minimal shape of the translator, so the message builder below stays testable without a provider. */
 type Translate = (key: string, fallback: string, vars?: Record<string, string | number>) => string;
@@ -96,9 +97,11 @@ type Translate = (key: string, fallback: string, vars?: Record<string, string | 
 export interface TalkMessageInput {
   variant: TalkVariant;
   propertyName: string;
-  /** Pre-formatted date range ("14 sept – 17 sept"), or null when the visitor has no dates yet. */
+  /** Pre-formatted date range ("14 sept - 17 sept"), or null when the visitor has no dates yet. */
   stay: string | null;
   guestCount: number;
+  /** The minimum the stay fell short of, for the 'min-stay' variant. */
+  minNights?: number | null;
   /**
    * The total EXACTLY as the screen renders it ("1,415 lei") — already converted and formatted, not
    * a raw number with a separate currency code. Null when there is no price to quote.
@@ -113,15 +116,25 @@ export interface TalkMessageInput {
  * becoming a sixth hand-rolled copy of the same text (there are already five wa.me builders in this
  * repo).
  */
-export function buildTalkMessageLines({ variant, propertyName, stay, guestCount, shownTotal, t }: TalkMessageInput): string[] {
+export function buildTalkMessageLines({ variant, propertyName, stay, guestCount, shownTotal, minNights, t }: TalkMessageInput): string[] {
   if (variant === 'no-dates') {
     // The entry state has no dates and no price to quote, so the prefill has to ASK rather than
     // state. Someone arriving without dates is usually not being coy about the calendar - they do
     // not have one yet, which is exactly the question the owner can answer in a sentence.
     return [t('booking.waNoDates', `Hello! I am interested in ${propertyName}. Which dates do you have free?`, { property: propertyName })];
   }
+  // The party size rides along in both refusal messages: it is the first thing the owner needs in
+  // order to propose anything, and without it every one of these conversations opened with a question.
+  const party = guestCount === 1
+    ? t('booking.waOneGuest', '1 guest')
+    : t('booking.waGuests', `${guestCount} guests`, { guests: guestCount });
   if (variant === 'unavailable' && stay) {
-    return [t('booking.waUnavailable', `Hello! I tried ${stay} at ${propertyName} but those dates show as taken. What else is free?`, { stay, property: propertyName })];
+    return [t('booking.waUnavailable', `Hello! I tried ${stay} at ${propertyName}, for ${party}, but those dates show as taken. What else is free?`, { stay, property: propertyName, party })];
+  }
+  // A stay under the minimum is NOT taken - the dates are free and only the length fails. This used to
+  // reuse the "taken" text, so the owner was told dates were booked when they were open.
+  if (variant === 'min-stay' && stay && minNights) {
+    return [t('booking.waMinStay', `Hello! I'm interested in ${propertyName}, ${stay}, for ${party}. The site shows a ${minNights}-night minimum for these dates. What would you suggest?`, { stay, property: propertyName, party, nights: minNights })];
   }
 
   const lines = [t('booking.waGreeting', `Hello! I'm interested in ${propertyName}.`, { property: propertyName })];
@@ -139,7 +152,7 @@ export function buildTalkMessageLines({ variant, propertyName, stay, guestCount,
  * form this replaces. With it, the first message already carries the answer.
  */
 export function useTalkLinks(variant: TalkVariant = 'general') {
-  const { property, checkInDate, checkOutDate, guestCount, pricing } = useBooking();
+  const { property, checkInDate, checkOutDate, guestCount, pricing, pricingError } = useBooking();
   const { t, currentLang } = useLanguage();
   // Before the `!phone` bail-out on purpose: hooks cannot run conditionally.
   const { formatPrice, convertToSelectedCurrency } = useCurrency();
@@ -152,8 +165,10 @@ export function useTalkLinks(variant: TalkVariant = 'general') {
   const propertyName = typeof property.name === 'string' ? property.name : property.name?.en ?? '';
 
   const stay = checkInDate && checkOutDate
-    ? `${format(checkInDate, dateFmt, { locale })} – ${format(checkOutDate, dateFmt, { locale })}`
+    ? `${format(checkInDate, dateFmt, { locale })} - ${format(checkOutDate, dateFmt, { locale })}`
     : null;
+  const refusal = readRefusal(pricingError);
+  const minNights = refusal?.kind === 'min-stay' ? refusal.nights : null;
 
   /**
    * THE SAME NUMBER THE SCREEN SHOWS. This used to send `pricing.totalPrice` with `pricing.currency`
@@ -166,7 +181,7 @@ export function useTalkLinks(variant: TalkVariant = 'general') {
     ? formatPrice(convertToSelectedCurrency(pricing.totalPrice, pricing.currency))
     : null;
 
-  const lines = buildTalkMessageLines({ variant, propertyName, stay, guestCount, shownTotal, t });
+  const lines = buildTalkMessageLines({ variant, propertyName, stay, guestCount, shownTotal, minNights, t });
 
   return {
     tel: `tel:${phone}`,
@@ -234,7 +249,7 @@ export function TalkActions({
   className = '',
 }: {
   position: TalkPosition;
-  variant?: 'general' | 'unavailable' | 'no-dates';
+  variant?: TalkVariant;
   compact?: boolean;
   /**
    * One full-width, primary-filled WhatsApp button.

@@ -20,7 +20,8 @@
 
 import React, { useEffect, useState, useRef, useMemo, memo } from 'react';
 import { BookingProvider } from '../contexts';
-import { DateAndGuestSelector, MobilePriceDrawer, MobileDateSelectorWrapper, TalkActions, OtaAlternatives, CallIconButton, BookingEntryPanel, BookingReassurance } from '../components';
+import { DateAndGuestSelector, MobilePriceDrawer, MobileDateSelectorWrapper, TalkActions, OtaAlternatives, CallIconButton, BookingEntryPanel, BookingReassurance, DateAlternatives } from '../components';
+import { readRefusal } from '../utils/refusal';
 import { StickyBottomBar } from '@/components/ui/sticky-bottom-bar';
 import { reconcileRoundedAmounts } from '@/lib/pricing/display-rounding';
 import type { BookingReassuranceReview } from '../components';
@@ -28,7 +29,7 @@ import type { OtaLink, EntryStay } from '../components';
 import { ContactFormV2, HoldFormV2, BookingFormV2 } from '../forms';
 import type { Property, CurrencyCode } from '@/types';
 import { loggers } from '@/lib/logger';
-import { ArrowLeft, Calendar, CalendarX2, ChevronDown, ChevronRight, Clock, Loader2 } from 'lucide-react';
+import { ArrowLeft, Calendar, ChevronDown, ChevronRight, Clock, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { CurrencySwitcherSimple } from '@/components/currency-switcher-simple';
 import { LanguageSelector } from '@/components/language-selector';
@@ -264,16 +265,11 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
   // A settled answer is a price OR an error, never the absence of both.
   const hasPricingAnswer = !!(pricing || pricingError);
 
-  // A stay refused for being too SHORT is not "unavailable". The dates are free and only the length
-  // fails the minimum, so "these dates are unavailable" read as "already booked" and turned people
-  // away from dates they could have had (4-6 Jan 2027 under a 3-night holiday minimum, 8 Dec). The
-  // number comes from the refusal itself, so the heading and the refusal can never disagree.
-  const shortStayMinimum = pricingError?.startsWith('booking.minimumStay')
-    ? parseInt(pricingError.split(':')[1] ?? '', 10) || null
-    : null;
-
-  // The page has answered "no" to the chosen dates, for whatever reason.
+  // The page has answered "no" to the chosen dates, and which kind of no. A stay refused for being too
+  // SHORT is not "unavailable": the dates are free and only the length fails, so the copy, the sticky
+  // bar line and the WhatsApp text all differ from the taken-dates case. See utils/refusal.
   const datesRefused = !!(hasValidDates && !isLoadingPricing && hasPricingAnswer && !hasValidPricing);
+  const refusal = datesRefused ? readRefusal(pricingError) : null;
 
   const propertyName = typeof property.name === 'string' ? property.name : property.name.en;
   
@@ -458,6 +454,17 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
           {/* Date & Guest Selection */}
           <MobileDateSelectorWrapper />
 
+          {/* PHONE AND TABLET: the answer to a refused stay, straight under the picker that asked the
+              question. Desktop shows the same panel in the workspace column instead (below). WhatsApp
+              and Call are not in this copy: on these widths they are pinned in the sticky bar. */}
+          {datesRefused && (
+            <Card className="mt-4 lg:hidden">
+              <CardContent className="!p-4 md:!p-card md:!pt-card">
+                <DateAlternatives />
+              </CardContent>
+            </Card>
+          )}
+
           {/* Mobile: the ARRIVAL LINE only. This block used to carry the "Rezervi un sejur de N nopți
               pentru N Oaspeți" heading too, which I added for warmth without noticing that the
               collapsed strip immediately above already says "sep 7-sep 10 • 3 nopți · 3". Between
@@ -628,21 +635,11 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
                   </div>
                 </CardContent>
               </Card>
-            ) : hasValidDates && pricingError ? (
-              // Same reasoning as the larger unavailable card in the content column: a date that is
-              // already booked is information, not an error the visitor caused. The suggestions sit
-              // directly above this in the selector, so a red block here framed them as part of a
-              // failure. (The form-submission error further down IS a real error and stays red.)
-              <Card>
-                <CardContent className="py-8 text-center">
-                  <CalendarX2 className="h-12 w-12 mx-auto text-muted-foreground/40 mb-4" />
-                  <p className="text-sm text-foreground font-medium">
-                    {shortStayMinimum
-                      ? t('booking.minimumStayTitle', 'Minimum {{nights}} nights for these dates', { nights: shortStayMinimum })
-                      : t('booking.datesNotAvailable', "These dates aren't available")}
-                  </p>
-                </CardContent>
-              </Card>
+            ) : datesRefused ? (
+              // Nothing in the panel slot on a refusal. This used to hold a third copy of the refusal
+              // heading under a booked-calendar icon; the workspace column now explains it once,
+              // with the alternatives and their prices.
+              null
             ) : (
               <Card>
                 <CardContent className="py-12 text-center">
@@ -663,7 +660,7 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
                 the left column is what sets the grid row height (325 + 24 + 928 = 1277, the row
                 exactly), so the page grows with the panel and its bottom stays reachable. */}
             <BookingReassurance
-              className="mt-4"
+              className={datesRefused ? '' : 'mt-4'}
               cancellationPolicy={cancellationPolicy}
               ratings={ratings}
               review={review}
@@ -1029,55 +1026,20 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
             </div>
           )}
 
-          {/* Unavailable state - dates selected, asked, and the answer really was no. */}
-          {!canShowBookingOptions && hasValidDates && !isLoadingPricing && hasPricingAnswer && (
-            /* `hidden lg:flex`, not just hidden CONTENTS. Both halves of this card are desktop-only
-               — the heading because the selector already says it, the talk buttons because they
-               moved to the sticky bar — which left a 65px empty bordered box sitting on the phone.
-               Caught by rendering the page in a 390px iframe; the stylesheet could not show it. */
-            <div className="hidden lg:flex lg:min-h-96 lg:items-center lg:justify-center">
-              {/* 29-37% of everyone who reaches this page lands here, which makes it the busiest
-                  state on the page after "priced". It used to be styled entirely in the error
-                  palette — red icon, red heading, red border — which reads as "stop" at the exact
-                  moment the visitor needs to be handed the next step. The news is now one quiet
-                  line, and the two ways forward (the suggestions to the left, a person on
-                  WhatsApp) carry the weight instead.
+          {/* Refused - dates selected, asked, and the answer really was no. DESKTOP: the workspace
+              column, where the priced state puts the booking form, so the answer sits where the
+              guest's eye goes next. Top-aligned with the picker on the left rather than floated in
+              the middle of the column: it is a full panel now, not a one-line notice.
 
-                  Deliberately NO OTA links here: the calendar is iCal-synced, so a date taken
-                  direct is taken on Airbnb and Booking too — offering them would be a second
-                  closed door. */}
-              <Card className="w-full max-w-md">
-                <CardContent className="py-8 text-center lg:py-10">
-                  {/* DESKTOP ONLY. On desktop this column would otherwise be empty while the
-                      selector on the left carries the message and the suggestions — so it restates
-                      the situation to fill it. On mobile the two stack, and restating it turns into
-                      the same sentence twice with a large empty icon between the suggestions and the
-                      way out. Reported from a real iPhone, 27 Aug. */}
-                  <div>
-                    <div className="mb-4">
-                      <CalendarX2 className="h-12 w-12 mx-auto text-muted-foreground/40" />
-                    </div>
-                    <h2 className="text-lg font-semibold mb-2">
-                      {shortStayMinimum
-                        ? t('booking.minimumStayTitle', 'Minimum {{nights}} nights for these dates', { nights: shortStayMinimum })
-                        : t('booking.datesUnavailableTitle', 'These Dates Are Unavailable')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      {t('booking.datesUnavailableHint', 'Try one of the suggested dates, or pick different ones.')}
-                    </p>
-                  </div>
-                  {/* Desktop only. On a phone these two live in the sticky bar at the bottom of the
-                      screen instead — stranded mid-page they were a scroll away from the person who
-                      needed them, which is the opposite of the point. */}
-                  <div className="mt-6 border-t border-border pt-5">
-                    <p className="mb-3 text-sm text-muted-foreground">
-                      {t('booking.askWhatIsFree', "Or ask us, we'll tell you what's free.")}
-                    </p>
-                    <TalkActions position="unavailable_dates" variant="unavailable" />
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+              Deliberately NO OTA links in this state: the calendar is iCal-synced, so a date taken
+              direct is taken on Airbnb and Booking too, and a stay refused for being too short could
+              be booked there with commission. */}
+          {datesRefused && (
+            <Card className="hidden lg:block">
+              <CardContent className="!p-card !pt-card">
+                <DateAlternatives withTalk />
+              </CardContent>
+            </Card>
           )}
 
           {/* No dates selected — the busiest entry to this funnel, see BookingEntryPanel for the
@@ -1179,9 +1141,11 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
         <StickyBottomBar>
           <div className="container px-4 py-3">
             <p className="mb-2 text-center text-xs text-muted-foreground">
-              {t('booking.askWhatIsFree', "Or ask us, we'll tell you what's free.")}
+              {refusal?.kind === 'min-stay'
+                ? t('booking.askAQuestion', 'Have a question? Message us.')
+                : t('booking.askWhatIsFree', "Or ask us, we'll tell you what's free.")}
             </p>
-            <TalkActions position="unavailable_dates" variant="unavailable" />
+            <TalkActions position="unavailable_dates" variant={refusal?.kind === 'min-stay' ? 'min-stay' : 'unavailable'} />
           </div>
         </StickyBottomBar>
       )}

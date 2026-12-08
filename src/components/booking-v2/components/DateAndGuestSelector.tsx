@@ -35,8 +35,6 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { addDays, isBefore, isAfter, isSameDay, format } from 'date-fns';
 import { ro } from 'date-fns/locale';
-import { buildDateSuggestions, type SuggestionReason } from '@/lib/booking/date-suggestions';
-import { trackUiEvent } from '@/lib/tracking';
 import { useBooking } from '../contexts';
 import { useLanguage } from '@/lib/language-system';
 import { Button } from '@/components/ui/button';
@@ -76,7 +74,6 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
     setCheckOutDate,
     setAdults,
     setChildren,
-    fetchPricing,
     dismissMinStayWarning
   } = useBooking();
 
@@ -406,7 +403,10 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
               {t('booking.selectDatesAndGuests', 'Select dates and guests')}
             </CardTitle>
             <div className="space-y-1">
-              {checkInMinStay > 1 && (
+              {/* Hidden while a refusal is on screen. The refusal panel then explains what is wrong
+                  - for a minimum, with its period - and a second statement of the rule here was half
+                  of the owner's 8 Dec complaint; over booked dates it was noise. */}
+              {checkInMinStay > 1 && !pricingError && (
                 <p className="text-sm text-muted-foreground">
                   {t('booking.minimumNightsRequired', 'Minimum {{nights}} nights required', { nights: checkInMinStay })}
                 </p>
@@ -693,49 +693,16 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
         </CardContent>
       </Card>
 
-      {/* V2.6: Minimal Status Display - Summary moved to pricing sidebar */}
-      {checkInDate && checkOutDate && (isLoadingPricing || pricingError) && (
+      {/* While the price is being worked out. The answer itself is not drawn here any more: a refusal
+          is explained by DateAlternatives, which the page places under this picker on phones and in
+          the workspace column on desktop. */}
+      {checkInDate && checkOutDate && isLoadingPricing && (
         <Card>
           <CardContent className="py-4">
-            {/* Loading State - Show while checking pricing */}
-            {isLoadingPricing && (
-              <div className="text-center">
-                <PricingStatusDisplay
-                  isLoadingPricing={isLoadingPricing}
-                  pricingError={pricingError}
-                  fetchPricing={fetchPricing}
-                  checkInDate={checkInDate}
-                  checkOutDate={checkOutDate}
-                  unavailableDates={unavailableDates}
-                  minimumStays={minimumStays}
-                  property={property}
-                  setCheckInDate={setCheckInDate}
-                  setCheckOutDate={setCheckOutDate}
-                  t={t}
-                  currentLang={currentLang}
-                />
-              </div>
-            )}
-
-            {/* Error State - Show pricing errors */}
-            {!isLoadingPricing && pricingError && (
-              <div className="text-center">
-                <PricingStatusDisplay
-                  isLoadingPricing={isLoadingPricing}
-                  pricingError={pricingError}
-                  fetchPricing={fetchPricing}
-                  checkInDate={checkInDate}
-                  checkOutDate={checkOutDate}
-                  unavailableDates={unavailableDates}
-                  minimumStays={minimumStays}
-                  property={property}
-                  setCheckInDate={setCheckInDate}
-                  setCheckOutDate={setCheckOutDate}
-                  t={t}
-                  currentLang={currentLang}
-                />
-              </div>
-            )}
+            <div className="flex items-center justify-center py-4">
+              <Loader2 className="h-5 w-5 animate-spin mr-2" />
+              <span className="text-sm">{t('booking.calculatingPrice', 'Calculating your price...')}</span>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -789,181 +756,4 @@ const DateRangeDisplay = memo(function DateRangeDisplay({
       })}
     </p>
   );
-});
-
-// Availability helpers now live in src/lib/booking/date-suggestions.ts (pure + unit-tested), so the
-// search rules exist in exactly one place. A near-identical dead copy also sits in
-// src/lib/error-messages.ts — that module has no importers.
-
-const PricingStatusDisplay = memo(function PricingStatusDisplay({
-  isLoadingPricing,
-  pricingError,
-  fetchPricing,
-  checkInDate,
-  checkOutDate,
-  unavailableDates,
-  minimumStays,
-  property,
-  setCheckInDate,
-  setCheckOutDate,
-  t,
-  currentLang
-}: {
-  isLoadingPricing: boolean;
-  pricingError: string | null;
-  fetchPricing: () => void;
-  checkInDate: Date | null;
-  checkOutDate: Date | null;
-  unavailableDates: Date[];
-  minimumStays: Record<string, number>;
-  property: any;
-  setCheckInDate: (date: Date | null) => void;
-  setCheckOutDate: (date: Date | null) => void;
-  t: (key: string, fallback: string, options?: any) => string;
-  currentLang: string;
-}) {
-  if (isLoadingPricing) {
-    return (
-      <div className="flex items-center justify-center py-4">
-        <Loader2 className="h-5 w-5 animate-spin mr-2" />
-        <span className="text-sm">{t('booking.calculatingPrice', 'Calculating your price...')}</span>
-      </div>
-    );
-  }
-
-  if (pricingError) {
-    // Parse error message format (e.g., "booking.minimumStayRequiredFromDate:2")
-    let errorKey = pricingError;
-    let errorParams: any = {};
-    
-    if (pricingError.includes(':')) {
-      const [key, param] = pricingError.split(':');
-      errorKey = key;
-      
-      // Extract parameters based on error type
-      if (key === 'booking.minimumStayRequiredFromDate') {
-        errorParams = { nights: parseInt(param) };
-      } else if (key === 'booking.unavailableDatesEnhanced') {
-        errorParams = { count: parseInt(param) };
-      }
-    }
-    
-    // Translate the error message
-    const translatedError = errorKey.startsWith('booking.') 
-      ? t(errorKey, pricingError, errorParams)
-      : pricingError;
-    
-    // Alternatives come from the shared, unit-tested engine (src/lib/booking/date-suggestions).
-    // It searches BOTH directions, can propose keeping the guest's own dates with a shorter stay, and
-    // for a minimum-stay shortfall offers extending the checkout OR arriving earlier.
-    const minimumStay = property?.defaultMinimumStay || 1;
-
-    const suggestions = checkInDate && checkOutDate
-      ? buildDateSuggestions({
-          checkIn: checkInDate,
-          checkOut: checkOutDate,
-          unavailableDates: unavailableDates || [],
-          minStay: minimumStay,
-          minStayByNight: minimumStays,
-        })
-      : [];
-
-    const reasonLabel = (reason: SuggestionReason, nights: number): string => {
-      switch (reason) {
-        case 'extend-to-minimum':
-          return t('booking.suggestionExtendToMinimum', 'Same arrival, {{nights}} nights', { nights });
-        case 'shift-earlier-to-minimum':
-          return t('booking.suggestionShiftEarlierToMinimum', 'Arrive earlier');
-        case 'shorter-stay':
-          return t('booking.suggestionShorterStay', 'Your dates, shorter stay');
-        case 'weekend':
-          return t('booking.suggestionFreeWeekend', 'Free weekend');
-        case 'earlier-window':
-          return t('booking.suggestionEarlierWindow', 'Just before');
-        case 'later-window':
-        default:
-          return t('booking.suggestionLaterWindow', 'Just after');
-      }
-    };
-
-    return (
-      <div className="text-center py-4">
-        {/* THE HELP MUST NOT WEAR THE ERROR PALETTE.
-            This block used to be bg-red-50 / border-red-200 / text-red-800 throughout — including
-            the suggestions, which are the one genuinely useful thing on the screen. Red means stop,
-            and these options are the opposite of stop: they are the way forward, and dressing them
-            as part of the failure buried them. The news stays one quiet line; the alternatives now
-            read as offers. */}
-        <div className="space-y-3">
-          <p className="text-left text-sm text-muted-foreground">{translatedError}</p>
-
-          {suggestions.length > 0 && (
-            /* Stacked full-width rows, not centred content-width pills. Wrapped pills left the
-               options floating as small islands inside a much wider card — see the 27 Aug phone
-               screenshots. A list of dates is a list: one per row, aligned, scannable, and each one
-               a full-width tap target. */
-            <div className="flex flex-col gap-2">
-              {suggestions.map((suggestion, index) => {
-                const nightCount = suggestion.nights;
-                const nightLabel = nightCount === 1
-                  ? t('booking.night', 'night')
-                  : t('booking.nights', 'nights');
-
-                return (
-                  <button
-                    key={index}
-                    onClick={() => {
-                      // Apply UTC noon normalization (same as handleCheckInChange/handleCheckOutChange)
-                      const ciYear = suggestion.checkIn.getFullYear();
-                      const ciMonth = suggestion.checkIn.getMonth();
-                      const ciDay = suggestion.checkIn.getDate();
-                      const normalizedCheckIn = new Date(Date.UTC(ciYear, ciMonth, ciDay, 12, 0, 0, 0));
-
-                      const coYear = suggestion.checkOut.getFullYear();
-                      const coMonth = suggestion.checkOut.getMonth();
-                      const coDay = suggestion.checkOut.getDate();
-                      const normalizedCheckOut = new Date(Date.UTC(coYear, coMonth, coDay, 12, 0, 0, 0));
-
-                      setCheckInDate(normalizedCheckIn);
-                      setCheckOutDate(normalizedCheckOut);
-
-                      // The rescue was untracked, which made it unanswerable whether it works at
-                      // all — and roughly a third of everyone who reaches this page lands in the
-                      // state it serves. Carries WHICH kind of alternative was taken, so "just
-                      // after" and "your dates, shorter stay" can be told apart: they are different
-                      // concessions and people will not accept them equally.
-                      trackUiEvent('suggestion_click', {
-                        suggestion_reason: suggestion.reason,
-                        stay_nights: nightCount,
-                        stay_dates: `${normalizedCheckIn.toISOString().slice(0, 10)}_${normalizedCheckOut.toISOString().slice(0, 10)}`,
-                      });
-                    }}
-                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-left transition-colors hover:border-primary hover:bg-primary/5 cursor-pointer min-h-[48px]"
-                  >
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                        <CalendarDays className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                        {formatShortDate(suggestion.checkIn, currentLang)} – {formatShortDate(suggestion.checkOut, currentLang)}
-                      </span>
-                      {/* Say WHY this option is being offered — "Just before" reads very differently
-                          from "Your dates, shorter stay", and the guest can pick on meaning rather
-                          than having to diff two date ranges in their head. */}
-                      <span className="truncate text-xs text-muted-foreground">
-                        {reasonLabel(suggestion.reason, nightCount)}
-                      </span>
-                    </span>
-                    <span className="flex-shrink-0 text-xs text-muted-foreground">
-                      {nightCount} {nightLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return null; // No message needed - pricing calculates automatically
 });

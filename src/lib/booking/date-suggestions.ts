@@ -123,6 +123,85 @@ export function isRangeAvailable(start: Date, end: Date, unavailableDates: Date[
   return true;
 }
 
+/**
+ * The minimum a stay must meet: the strictest of its own nights, never below the property default.
+ * Same rule as quoteStay, which is what refuses the booking, so the page and the server agree.
+ */
+export function minimumStayFor(
+  start: Date,
+  nights: number,
+  minStay: number,
+  minStayByNight?: Record<string, number>,
+): number {
+  let need = Math.max(1, minStay);
+  for (let i = 0; i < nights; i++) need = Math.max(need, minStayByNight?.[ymd(addDays(start, i))] ?? 0);
+  return need;
+}
+
+export interface MinimumStayPeriod {
+  /** First and last NIGHT the minimum applies to, both inclusive. */
+  first: Date;
+  last: Date;
+  nights: number;
+}
+
+/**
+ * The period a guest is told about when a minimum refuses their stay: the run of nights around the
+ * stay's strictest night that carry that same minimum, cut to the free nights either side.
+ *
+ * Cut to the free nights because the raw run can be much longer than anything bookable. On the live
+ * calendar the 3-night minimum runs unbroken from 24 Dec to 10 Jan, but 23 Dec to 2 Jan is sold, so
+ * for a guest asking about 4-6 Jan the only true and useful answer is "3-10 January".
+ *
+ * Null when the binding minimum is just the property default. That is the general rule, not a
+ * period, and the owner does not want it dressed up as one.
+ */
+export function minimumStayPeriod({
+  checkIn,
+  checkOut,
+  unavailableDates,
+  minStay,
+  minStayByNight,
+  maxDays = 366,
+}: {
+  checkIn: Date;
+  checkOut: Date;
+  unavailableDates: Date[];
+  minStay: number;
+  minStayByNight?: Record<string, number>;
+  maxDays?: number;
+}): MinimumStayPeriod | null {
+  const start = atMidnight(checkIn);
+  const nights = daysBetween(start, checkOut);
+  if (nights <= 0) return null;
+  const required = minimumStayFor(start, nights, minStay, minStayByNight);
+  if (required <= Math.max(1, minStay)) return null;
+
+  const binds = (night: Date) => minStayByNight?.[ymd(night)] === required;
+  const isFree = (night: Date) => !unavailableDates.some((blocked) => sameDay(blocked, night));
+
+  let anchor: Date | null = null;
+  for (let i = 0; i < nights && !anchor; i++) {
+    const night = addDays(start, i);
+    if (binds(night)) anchor = night;
+  }
+  if (!anchor) return null;
+
+  let first = anchor;
+  for (let i = 0; i < maxDays; i++) {
+    const prev = addDays(first, -1);
+    if (!binds(prev) || !isFree(prev)) break;
+    first = prev;
+  }
+  let last = anchor;
+  for (let i = 0; i < maxDays; i++) {
+    const next = addDays(last, 1);
+    if (!binds(next) || !isFree(next)) break;
+    last = next;
+  }
+  return { first, last, nights: required };
+}
+
 /** The longest stay from `start` that is free, capped at `maxNights` (0 when the first night is taken). */
 function longestAvailableRun(start: Date, maxNights: number, unavailableDates: Date[]): number {
   let nights = 0;
@@ -158,11 +237,7 @@ export function buildDateSuggestions({
   const found: DateSuggestion[] = [];
 
   /** The minimum this stay must meet: the strictest of its own nights. */
-  const minStayOf = (start: Date, nights: number) => {
-    let need = effectiveMinStay;
-    for (let i = 0; i < nights; i++) need = Math.max(need, minStayByNight?.[ymd(addDays(start, i))] ?? 0);
-    return need;
-  };
+  const minStayOf = (start: Date, nights: number) => minimumStayFor(start, nights, effectiveMinStay, minStayByNight);
   /** Grow a stay until it meets that minimum. Growing can take in a stricter night, so repeat. */
   const fitNights = (start: Date, nights: number) => {
     let n = nights;

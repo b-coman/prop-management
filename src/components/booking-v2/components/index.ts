@@ -15,6 +15,7 @@ export { MobileDateSelectorWrapper } from './MobileDateSelectorWrapper';
 export { TalkActions, OtaAlternatives, CallIconButton, useTalkLinks, reportTalkClick } from './GuestContactActions';
 export type { OtaLink, TalkPosition } from './GuestContactActions';
 export { BookingEntryPanel } from './BookingEntryPanel';
+export { DateAlternatives } from './DateAlternatives';
 export type { EntryStay } from './BookingEntryPanel';
 export { BookingReassurance } from './BookingReassurance';
 export type { BookingReassuranceProps, BookingReassuranceReview } from './BookingReassurance';

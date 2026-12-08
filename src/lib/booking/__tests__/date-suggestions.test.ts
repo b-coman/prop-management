@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-import { buildDateSuggestions, isRangeAvailable } from '../date-suggestions';
+import { buildDateSuggestions, isRangeAvailable, minimumStayFor, minimumStayPeriod } from '../date-suggestions';
 
 const d = (iso: string) => {
   const [y, m, day] = iso.split('-').map(Number);
@@ -336,5 +336,56 @@ describe('buildDateSuggestions — per-night minimum stay', () => {
       }));
       expect(s.nights).toBeGreaterThanOrEqual(strictest);
     }
+  });
+});
+
+describe('minimumStayFor', () => {
+  it('is the strictest night of the stay, never below the default', () => {
+    const byNight = { '2027-01-04': 3, '2027-01-05': 4 };
+    expect(minimumStayFor(d('2027-01-04'), 2, 2, byNight)).toBe(4);
+    expect(minimumStayFor(d('2027-01-11'), 2, 2, byNight)).toBe(2);
+    expect(minimumStayFor(d('2027-01-11'), 2, 0, {})).toBe(1);
+  });
+});
+
+describe('minimumStayPeriod', () => {
+  // The live calendar on 8 Dec 2026: a 3-night minimum unbroken from 24 Dec to 10 Jan (Christmas,
+  // New Year, then the Orthodox Christmas window), and 23 Dec to 2 Jan already sold.
+  const byNight: Record<string, number> = {};
+  for (let x = d('2026-12-24'); x <= d('2027-01-10'); x = new Date(x.getFullYear(), x.getMonth(), x.getDate() + 1)) {
+    byNight[fmt(x)] = 3;
+  }
+  const sold = days(
+    '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28',
+    '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02',
+  );
+
+  it('names only the free part of the run: 4-6 Jan is told "3-10 January", not "24 Dec - 10 Jan"', () => {
+    const p = minimumStayPeriod({
+      checkIn: d('2027-01-04'), checkOut: d('2027-01-06'), unavailableDates: sold, minStay: 2, minStayByNight: byNight,
+    });
+    expect(p && [fmt(p.first), fmt(p.last), p.nights]).toEqual(['2027-01-03', '2027-01-10', 3]);
+  });
+
+  it('returns null for the general rule, which is not a period', () => {
+    expect(minimumStayPeriod({
+      checkIn: d('2027-01-12'), checkOut: d('2027-01-13'), unavailableDates: [], minStay: 2, minStayByNight: byNight,
+    })).toBeNull();
+  });
+
+  it('stops at a sold night inside the run, so it never claims a range across a booking', () => {
+    const p = minimumStayPeriod({
+      checkIn: d('2027-01-04'), checkOut: d('2027-01-06'), unavailableDates: [...sold, d('2027-01-08')],
+      minStay: 2, minStayByNight: byNight,
+    });
+    expect(p && [fmt(p.first), fmt(p.last)]).toEqual(['2027-01-03', '2027-01-07']);
+  });
+
+  it('does not merge a stricter neighbouring period into the one that binds', () => {
+    const mixed = { ...byNight, '2027-01-09': 4, '2027-01-10': 4 };
+    const p = minimumStayPeriod({
+      checkIn: d('2027-01-04'), checkOut: d('2027-01-06'), unavailableDates: sold, minStay: 2, minStayByNight: mixed,
+    });
+    expect(p && [fmt(p.first), fmt(p.last), p.nights]).toEqual(['2027-01-03', '2027-01-08', 3]);
   });
 });

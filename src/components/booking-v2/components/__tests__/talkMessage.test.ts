@@ -68,11 +68,37 @@ describe('buildTalkMessageLines', () => {
     expect(lines[0]).toContain('Which dates do you have free?');
   });
 
-  it('names the attempted stay when the dates came back unavailable', () => {
+  it('names the attempted stay and the party when the dates came back taken', () => {
     const lines = buildTalkMessageLines({
-      ...base, variant: 'unavailable', stay: '23 sept – 30 sept', shownTotal: null,
+      ...base, variant: 'unavailable', stay: '23 sept - 30 sept', shownTotal: null,
     });
-    expect(lines).toEqual(['Hello! I tried 23 sept – 30 sept at Prahova Mountain Chalet but those dates show as taken. What else is free?']);
+    expect(lines).toEqual(['Hello! I tried 23 sept - 30 sept at Prahova Mountain Chalet, for 5 guests, but those dates show as taken. What else is free?']);
+  });
+
+  it('never says "taken" for a stay that only fell short of the minimum', () => {
+    // 4-6 Jan 2027 under a 3-night minimum: every night was free. The old text told the owner the
+    // dates "show as taken", so the conversation opened on something false.
+    const lines = buildTalkMessageLines({
+      ...base, guestCount: 3, variant: 'min-stay', stay: '4 ian - 6 ian', shownTotal: null, minNights: 3,
+    });
+    expect(lines).toEqual([
+      "Hello! I'm interested in Prahova Mountain Chalet, 4 ian - 6 ian, for 3 guests. The site shows a 3-night minimum for these dates. What would you suggest?",
+    ]);
+    expect(lines[0]).not.toMatch(/taken/i);
+  });
+
+  it('writes a party of one as one guest, not "1 guests"', () => {
+    const [line] = buildTalkMessageLines({
+      ...base, guestCount: 1, variant: 'unavailable', stay: '4 ian - 6 ian', shownTotal: null,
+    });
+    expect(line).toContain('for 1 guest,');
+  });
+
+  it('falls back to the general message when min-stay has no number to quote', () => {
+    const [line] = buildTalkMessageLines({
+      ...base, variant: 'min-stay', stay: '4 ian - 6 ian', shownTotal: null, minNights: null,
+    });
+    expect(line).toBe("Hello! I'm interested in Prahova Mountain Chalet.");
   });
 
   it('falls back to the general message when unavailable has no stay to name', () => {
@@ -84,9 +110,9 @@ describe('buildTalkMessageLines', () => {
   });
 
   it('never emits an unreplaced placeholder', () => {
-    for (const variant of ['general', 'unavailable', 'no-dates'] as const) {
+    for (const variant of ['general', 'unavailable', 'min-stay', 'no-dates'] as const) {
       const lines = buildTalkMessageLines({
-        ...base, variant, stay: '14 sept – 17 sept', shownTotal: '1,415 lei',
+        ...base, variant, stay: '14 sept - 17 sept', shownTotal: '1,415 lei', minNights: 3,
       });
       expect(lines.join('\n')).not.toMatch(/\{\{|\}\}/);
     }
