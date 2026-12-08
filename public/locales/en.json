@@ -332,7 +332,8 @@
     "askAQuestion": "Have a question? Message us.",
     "waGuests": "{{guests}} guests",
     "waOneGuest": "1 guest",
-    "waMinStay": "Hello! I'm interested in {{property}}, {{stay}}, for {{party}}. The site shows a {{nights}}-night minimum for these dates. What would you suggest?"
+    "waMinStay": "Hello! I'm interested in {{property}}, {{stay}}, for {{party}}. The site shows a {{nights}}-night minimum for these dates. What would you suggest?",
+    "checkFailed": "We couldn't check these dates."
   },
   "property": {
     "amenities": "Amenities",

@@ -55,3 +55,13 @@ export function formatShortRange(start: Date, end: Date, lang: string): string {
   if (lang === 'ro') return `${start.getDate()}-${formatShortDate(end, lang)}`;
   return `${formatShortDate(start, lang)}-${end.getDate()}`;
 }
+
+/**
+ * The days of the week a stay runs: "luni - joi" / "Monday - Thursday". For a leisure stay the day
+ * names decide more than the numbers do (a Friday arrival and a Sunday one are different trips), and
+ * "4-7 ian" alone does not say which days those are.
+ */
+export function formatWeekdayRange(start: Date, end: Date, lang: string): string {
+  const day = (d: Date) => (lang === 'ro' ? format(d, 'EEEE', { locale: ro }) : format(d, 'EEEE'));
+  return `${day(start)} - ${day(end)}`;
+}

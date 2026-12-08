@@ -158,6 +158,7 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
     if (!checkInDate) return base;
     return Math.max(base, minimumStays?.[format(checkInDate, 'yyyy-MM-dd')] ?? 0);
   }, [checkInDate, minimumStays, property.defaultMinimumStay]);
+  const showMinStayLine = checkInMinStay > 1 && !pricingError;
 
   // Handle check-in date selection
   const handleCheckInChange = useCallback((date: Date | undefined) => {
@@ -397,21 +398,22 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
           `bg-card` token at equal specificity, the same trap as `p-card` below; the token is restored
           at `md:`, where the card sits alone in its column and needs no help. */}
       <Card className="!bg-primary/[0.04] border-primary/40 shadow-sm md:!bg-card md:border-border md:shadow-none">
-          <CardHeader className="hidden md:block">
+          {/* With no rule line under it, the title kept the full header padding below it and sat ~50px
+              above the first field, which read as a gap rather than as spacing (owner's desktop
+              screenshot, 8 Dec). The header closes up when the line is absent. */}
+          <CardHeader className={cn('hidden md:block', !showMinStayLine && 'md:!pb-1')}>
             <CardTitle className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5" />
               {t('booking.selectDatesAndGuests', 'Select dates and guests')}
             </CardTitle>
-            <div className="space-y-1">
-              {/* Hidden while a refusal is on screen. The refusal panel then explains what is wrong
-                  - for a minimum, with its period - and a second statement of the rule here was half
-                  of the owner's 8 Dec complaint; over booked dates it was noise. */}
-              {checkInMinStay > 1 && !pricingError && (
-                <p className="text-sm text-muted-foreground">
-                  {t('booking.minimumNightsRequired', 'Minimum {{nights}} nights required', { nights: checkInMinStay })}
-                </p>
-              )}
-            </div>
+            {/* Hidden while a refusal is on screen. The refusal panel then explains what is wrong - for
+                a minimum, with its period - and a second statement of the rule here was half of the
+                owner's 8 Dec complaint; over booked dates it was noise. */}
+            {showMinStayLine && (
+              <p className="text-sm text-muted-foreground">
+                {t('booking.minimumNightsRequired', 'Minimum {{nights}} nights required', { nights: checkInMinStay })}
+              </p>
+            )}
           </CardHeader>
         {/* `!p-4` because plain `p-4` LOSES to the component's own `p-card`: equal specificity, and the
               theme token's utility is emitted later in the stylesheet. Verified on the running page -

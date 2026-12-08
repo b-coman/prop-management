@@ -454,13 +454,16 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
           {/* Date & Guest Selection */}
           <MobileDateSelectorWrapper />
 
-          {/* PHONE AND TABLET: the answer to a refused stay, straight under the picker that asked the
-              question. Desktop shows the same panel in the workspace column instead (below). WhatsApp
-              and Call are not in this copy: on these widths they are pinned in the sticky bar. */}
+          {/* The answer to a refused stay, straight under the picker that asked the question, on every
+              width. That is where the price summary appears once dates are bookable, so the result of
+              a date choice always lands in the same place. It was briefly the desktop workspace
+              column instead (8 Dec): there it left ~500px of empty space inside each option row and
+              half the column blank under the panel. WhatsApp and Call show inside the panel on
+              desktop only; narrower screens have them pinned in the sticky bar. */}
           {datesRefused && (
-            <Card className="mt-4 lg:hidden">
+            <Card className="mt-4">
               <CardContent className="!p-4 md:!p-card md:!pt-card">
-                <DateAlternatives />
+                <DateAlternatives withTalk />
               </CardContent>
             </Card>
           )}
@@ -637,8 +640,8 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
               </Card>
             ) : datesRefused ? (
               // Nothing in the panel slot on a refusal. This used to hold a third copy of the refusal
-              // heading under a booked-calendar icon; the workspace column now explains it once,
-              // with the alternatives and their prices.
+              // heading under a booked-calendar icon; the refusal panel right under the picker now
+              // explains it once, with the alternatives and their prices.
               null
             ) : (
               <Card>
@@ -659,14 +662,16 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
                 safe because a sticky box stops sticking at the bottom of its containing block, and
                 the left column is what sets the grid row height (325 + 24 + 928 = 1277, the row
                 exactly), so the page grows with the panel and its bottom stays reachable. */}
-            <BookingReassurance
-              className={datesRefused ? '' : 'mt-4'}
-              cancellationPolicy={cancellationPolicy}
-              ratings={ratings}
-              review={review}
-              canArrangeDeposit={!!property?.contactPhone}
-              heroImage={heroImage}
-            />
+            {!datesRefused && (
+              <BookingReassurance
+                className="mt-4"
+                cancellationPolicy={cancellationPolicy}
+                ratings={ratings}
+                review={review}
+                canArrangeDeposit={!!property?.contactPhone}
+                heroImage={heroImage}
+              />
+            )}
           </div>
         </div>
 
@@ -1026,20 +1031,24 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
             </div>
           )}
 
-          {/* Refused - dates selected, asked, and the answer really was no. DESKTOP: the workspace
-              column, where the priced state puts the booking form, so the answer sits where the
-              guest's eye goes next. Top-aligned with the picker on the left rather than floated in
-              the middle of the column: it is a full panel now, not a one-line notice.
+          {/* Refused, DESKTOP: the workspace column carries the house - photo, cancellation, payment,
+              reviews - beside the alternatives on the left. On a refusal there is no form for this
+              column, and with the reassurance under the picker as well the left side ran ~400px
+              longer than the right, leaving the bottom right of the first screen empty.
 
               Deliberately NO OTA links in this state: the calendar is iCal-synced, so a date taken
               direct is taken on Airbnb and Booking too, and a stay refused for being too short could
               be booked there with commission. */}
           {datesRefused && (
-            <Card className="hidden lg:block">
-              <CardContent className="!p-card !pt-card">
-                <DateAlternatives withTalk />
-              </CardContent>
-            </Card>
+            <div className="hidden lg:block">
+              <BookingReassurance
+                cancellationPolicy={cancellationPolicy}
+                ratings={ratings}
+                review={review}
+                canArrangeDeposit={!!property?.contactPhone}
+                heroImage={heroImage}
+              />
+            </div>
           )}
 
           {/* No dates selected — the busiest entry to this funnel, see BookingEntryPanel for the

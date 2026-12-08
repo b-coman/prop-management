@@ -332,7 +332,8 @@
     "askAQuestion": "Ai o întrebare? Scrie-ne.",
     "waGuests": "{{guests}} persoane",
     "waOneGuest": "o persoană",
-    "waMinStay": "Bună ziua! Mă interesează {{property}}, {{stay}}, pentru {{party}}. Pe site apare minim {{nights}} nopți pentru aceste date. Ce variante îmi recomandați?"
+    "waMinStay": "Bună ziua! Mă interesează {{property}}, {{stay}}, pentru {{party}}. Pe site apare minim {{nights}} nopți pentru aceste date. Ce variante îmi recomandați?",
+    "checkFailed": "Nu am putut verifica aceste date."
   },
   "property": {
     "amenities": "Facilități",

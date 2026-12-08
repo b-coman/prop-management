@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { formatLongDate, formatLongRange, formatShortDate, formatShortRange } from '../date-short';
+import { formatLongDate, formatLongRange, formatShortDate, formatShortRange, formatWeekdayRange } from '../date-short';
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 
@@ -41,5 +41,13 @@ describe('formatShortRange', () => {
   it('writes both months across a boundary', () => {
     expect(formatShortRange(d(2026, 12, 30), d(2027, 1, 3), 'ro')).toBe('30 dec - 3 ian');
     expect(formatShortRange(d(2026, 12, 30), d(2027, 1, 3), 'en')).toBe('Dec 30 - Jan 3');
+  });
+});
+
+describe('formatWeekdayRange', () => {
+  it('names the arrival and departure days', () => {
+    expect(formatWeekdayRange(d(2027, 1, 4), d(2027, 1, 7), 'ro')).toBe('luni - joi');
+    expect(formatWeekdayRange(d(2027, 1, 3), d(2027, 1, 6), 'ro')).toBe('duminică - miercuri');
+    expect(formatWeekdayRange(d(2027, 1, 4), d(2027, 1, 7), 'en')).toBe('Monday - Thursday');
   });
 });

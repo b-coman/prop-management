@@ -18,10 +18,14 @@
  * heading names a period only when the minimum is above the property's default: the default is the
  * general rule, and dressing it up as a period would be noise (owner, 8 Dec).
  *
- * WHERE IT RENDERS. Twice, one copy hidden by CSS: under the date picker on phones and tablets, and
- * as the right-hand workspace on desktop (`withTalk`), where the priced state puts the booking form.
- * Phones carry WhatsApp and Call in the sticky bar instead, so the phone copy leaves them out.
- * Prices are fetched once for both copies - see useStayQuotes.
+ * WHERE IT RENDERS. Once, straight under the date picker, on every width - the slot where the price
+ * summary appears once dates are bookable, so the answer to a date choice always lands in the same
+ * place. On desktop the workspace column beside it shows the house (photo, cancellation, payment,
+ * reviews) instead of a form. WhatsApp and Call sit inside the panel on desktop only (`withTalk`);
+ * narrower screens have them pinned in the sticky bar.
+ *
+ * A desktop-only placement in the workspace column was tried first (8 Dec). There the ~670px column
+ * left ~500px of empty space inside each option row, and the column ended ~400px above the left one.
  *
  * MULTI-PROPERTY. Everything comes from the booking context: the property's default minimum, its
  * per-night minimums and calendar, its pricing. Nothing here knows which property it is on.
@@ -33,7 +37,7 @@ import { useBooking } from '../contexts';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { trackUiEvent } from '@/lib/tracking';
-import { formatShortRange, formatLongDate, formatLongRange } from '@/lib/date-short';
+import { formatShortRange, formatLongDate, formatLongRange, formatWeekdayRange } from '@/lib/date-short';
 import {
   buildDateSuggestions,
   minimumStayPeriod,
@@ -61,6 +65,7 @@ export function DateAlternatives({ withTalk = false, className = '' }: { withTal
     guestCount,
     setCheckInDate,
     setCheckOutDate,
+    fetchPricing,
   } = useBooking();
   const { t, currentLang } = useLanguage();
   const { formatPrice, convertToSelectedCurrency } = useCurrency();
@@ -100,8 +105,10 @@ export function DateAlternatives({ withTalk = false, className = '' }: { withTal
 
   const heading = (() => {
     if (refusal.kind === 'other') {
-      const [key] = refusal.message.split(':');
-      return key.startsWith('booking.') ? t(key, refusal.message) : refusal.message;
+      // A failed request or an occupancy refusal. The server's own wording goes underneath, small: it
+      // can be English on a Romanian page ("Too many requests..."), and as the panel heading it read
+      // like the page itself had broken.
+      return t('booking.checkFailed', "We couldn't check these dates.");
     }
     if (refusal.kind === 'min-stay') {
       const nights = refusal.nights;
@@ -163,9 +170,26 @@ export function DateAlternatives({ withTalk = false, className = '' }: { withTal
 
   return (
     <section aria-labelledby={headingId} className={className}>
-      <h2 id={headingId} className="text-[15px] font-semibold leading-snug text-foreground lg:text-lg">
+      {/* text-balance: in the ~420px desktop column the heading wraps, and unbalanced it left "3 nopți."
+          alone on the second line. */}
+      <h2 id={headingId} className="text-balance text-[15px] font-semibold leading-snug text-foreground md:text-base lg:text-lg">
         {heading}
       </h2>
+
+      {refusal.kind === 'other' && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-sm text-muted-foreground">
+            {refusal.message.startsWith('booking.') ? t(refusal.message.split(':')[0], refusal.message) : refusal.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => fetchPricing()}
+            className="text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+          >
+            {t('common.retry', 'Retry')}
+          </button>
+        </div>
+      )}
 
       {refusal.kind !== 'other' && (options.length > 0 ? (
         <>
@@ -185,8 +209,17 @@ export function DateAlternatives({ withTalk = false, className = '' }: { withTal
                     <CalendarDays className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                     {formatShortRange(s.checkIn, s.checkOut, currentLang)}
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {suggestionLabel(s, checkInDate, t)}
+                  {/* Truncated on phones, wrapped on desktop: with the day names added, the longest
+                      reason ("duminică - miercuri · Cu 12 zile mai târziu") outgrows the 1024px column. */}
+                  <span className="truncate text-xs text-muted-foreground lg:whitespace-normal">
+                    {/* The day names on desktop only: on a 360px phone they push the reason past the
+                        width beside the price. For a leisure stay they decide more than the numbers do. */}
+                    {/* Two unbreakable phrases with an ordinary space between them, so a narrow desktop
+                        column breaks between the day names and the reason, never inside either. */}
+                    <span className="hidden lg:inline">
+                      <span className="whitespace-nowrap">{formatWeekdayRange(s.checkIn, s.checkOut, currentLang)} ·</span>{' '}
+                    </span>
+                    <span className="lg:whitespace-nowrap">{suggestionLabel(s, checkInDate, t)}</span>
                   </span>
                 </span>
                 {/* Price over nights, mirroring dates over reason on the left: the row reads as two
@@ -220,9 +253,9 @@ export function DateAlternatives({ withTalk = false, className = '' }: { withTal
       ))}
 
       {withTalk && (
-        // Text and buttons share a row only where the column is wide enough for both (xl); at lg the
-        // 560px column would squeeze the sentence into two lines beside two narrow buttons.
-        <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5 xl:flex-row xl:items-center xl:justify-between">
+        // Desktop only: phones and tablets have WhatsApp and Call pinned in the sticky bar, and a second
+        // copy mid-page would be the "five equals" the GuestContactActions hierarchy note warns about.
+        <div className="mt-5 hidden flex-col gap-3 border-t border-border pt-4 lg:flex">
           <p className="text-sm text-muted-foreground">
             {refusal.kind === 'min-stay'
               ? t('booking.askAQuestion', 'Have a question? Message us.')
@@ -231,7 +264,6 @@ export function DateAlternatives({ withTalk = false, className = '' }: { withTal
           <TalkActions
             position="unavailable_dates"
             variant={refusal.kind === 'min-stay' ? 'min-stay' : 'unavailable'}
-            className="xl:w-72 xl:flex-shrink-0"
           />
         </div>
       )}
