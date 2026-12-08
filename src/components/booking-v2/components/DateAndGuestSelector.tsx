@@ -153,6 +153,15 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
     ];
   }, [checkInDate, unavailableDates, property.defaultMinimumStay, getDatesBeforeCheckIn, getDatesBetween]);
 
+  // The minimum for the chosen arrival day, not just the property-wide default. A holiday period can
+  // ask for more, and quoting the default there ("minimum 2 nights") sat right above a refusal for
+  // being under 3. Same per-night map the suggestions use; before a check-in is picked, the default.
+  const checkInMinStay = useMemo(() => {
+    const base = property.defaultMinimumStay || 1;
+    if (!checkInDate) return base;
+    return Math.max(base, minimumStays?.[format(checkInDate, 'yyyy-MM-dd')] ?? 0);
+  }, [checkInDate, minimumStays, property.defaultMinimumStay]);
+
   // Handle check-in date selection
   const handleCheckInChange = useCallback((date: Date | undefined) => {
     console.log('🔍 [DateSelector] RAW DATE FROM PICKER:', {
@@ -397,9 +406,9 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
               {t('booking.selectDatesAndGuests', 'Select dates and guests')}
             </CardTitle>
             <div className="space-y-1">
-              {property.defaultMinimumStay > 1 && (
+              {checkInMinStay > 1 && (
                 <p className="text-sm text-muted-foreground">
-                  {t('booking.minimumNightsRequired', 'Minimum {{nights}} nights required', { nights: property.defaultMinimumStay })}
+                  {t('booking.minimumNightsRequired', 'Minimum {{nights}} nights required', { nights: checkInMinStay })}
                 </p>
               )}
             </div>
@@ -677,7 +686,7 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
           {showMinStayWarning && (
             <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
               <p className="text-yellow-800 text-sm">
-                {t('booking.pleaseSelectCheckoutDate', 'Please select checkout date (minimum {{nights}} nights required)', { nights: property.defaultMinimumStay })}
+                {t('booking.pleaseSelectCheckoutDate', 'Please select checkout date (minimum {{nights}} nights required)', { nights: checkInMinStay })}
               </p>
             </div>
           )}

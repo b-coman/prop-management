@@ -74,6 +74,7 @@
     "checkingAvailability": "Checking Availability...",
     "checkingAvailabilityMessage": "Please wait while we check the dates.",
     "datesNotAvailable": "These dates aren't available",
+    "minimumStayTitle": "Minimum {{nights}} nights for these dates",
     "datesUnavailableTitle": "These Dates Are Unavailable",
     "datesUnavailableHint": "Try one of the suggested dates, or pick different ones.",
     "loadingTooLong": "This is taking longer than expected.",

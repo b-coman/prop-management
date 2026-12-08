@@ -422,7 +422,13 @@ export function BookingProvider({
   const setCheckOutDate = useCallback((date: Date | null) => {
     dispatch({ type: 'SET_CHECK_OUT_DATE', payload: date });
     setStoredCheckOut(date);
-    
+
+    // The "please pick a check-out" warning is answered the moment one is picked. Nothing cleared it
+    // before, so it stayed under a fully chosen stay, asking for a date that was already there.
+    if (date) {
+      dispatch({ type: 'SET_MIN_STAY_WARNING', payload: false });
+    }
+
     // V2.1: Clear pricing and errors when dates change
     if (state.pricing || state.pricingError) {
       dispatch({ type: 'SET_PRICING', payload: { pricing: null, loading: false, error: null } });

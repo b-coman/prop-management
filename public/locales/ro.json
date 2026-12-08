@@ -74,6 +74,7 @@
     "checkingAvailability": "Se Verifică Disponibilitatea...",
     "checkingAvailabilityMessage": "Vă rugăm așteptați în timp ce verificăm datele.",
     "datesNotAvailable": "Aceste date nu sunt disponibile",
+    "minimumStayTitle": "Minim {{nights}} nopți pentru aceste date",
     "datesUnavailableTitle": "Datele Nu Sunt Disponibile",
     "datesUnavailableHint": "Încearcă una dintre datele sugerate sau alege altele.",
     "loadingTooLong": "Acest lucru durează mai mult decât ne așteptam.",

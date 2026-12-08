@@ -264,6 +264,17 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
   // A settled answer is a price OR an error, never the absence of both.
   const hasPricingAnswer = !!(pricing || pricingError);
 
+  // A stay refused for being too SHORT is not "unavailable". The dates are free and only the length
+  // fails the minimum, so "these dates are unavailable" read as "already booked" and turned people
+  // away from dates they could have had (4-6 Jan 2027 under a 3-night holiday minimum, 8 Dec). The
+  // number comes from the refusal itself, so the heading and the refusal can never disagree.
+  const shortStayMinimum = pricingError?.startsWith('booking.minimumStay')
+    ? parseInt(pricingError.split(':')[1] ?? '', 10) || null
+    : null;
+
+  // The page has answered "no" to the chosen dates, for whatever reason.
+  const datesRefused = !!(hasValidDates && !isLoadingPricing && hasPricingAnswer && !hasValidPricing);
+
   const propertyName = typeof property.name === 'string' ? property.name : property.name.en;
   
   // Calculate nights for display
@@ -626,7 +637,9 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
                 <CardContent className="py-8 text-center">
                   <CalendarX2 className="h-12 w-12 mx-auto text-muted-foreground/40 mb-4" />
                   <p className="text-sm text-foreground font-medium">
-                    {t('booking.datesNotAvailable', "These dates aren't available")}
+                    {shortStayMinimum
+                      ? t('booking.minimumStayTitle', 'Minimum {{nights}} nights for these dates', { nights: shortStayMinimum })
+                      : t('booking.datesNotAvailable', "These dates aren't available")}
                   </p>
                 </CardContent>
               </Card>
@@ -1045,7 +1058,9 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
                       <CalendarX2 className="h-12 w-12 mx-auto text-muted-foreground/40" />
                     </div>
                     <h2 className="text-lg font-semibold mb-2">
-                      {t('booking.datesUnavailableTitle', 'These Dates Are Unavailable')}
+                      {shortStayMinimum
+                        ? t('booking.minimumStayTitle', 'Minimum {{nights}} nights for these dates', { nights: shortStayMinimum })
+                        : t('booking.datesUnavailableTitle', 'These Dates Are Unavailable')}
                     </h2>
                     <p className="text-sm text-muted-foreground">
                       {t('booking.datesUnavailableHint', 'Try one of the suggested dates, or pick different ones.')}
@@ -1132,7 +1147,11 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
             canArrangeDeposit={!!property?.contactPhone}
             heroImage={heroImage}
           />
-          <OtaAlternatives links={otaLinks} className="mt-5 lg:mt-10" />
+          {/* Not under a refusal. A date taken here is taken on the OTAs too (the calendars sync), so
+              the chips were a second closed door; and a stay refused for being too short may well
+              be accepted there, which hands a booking we turned away to a channel that charges
+              commission on it. The suggestions and WhatsApp are the way forward in that state. */}
+          {!datesRefused && <OtaAlternatives links={otaLinks} className="mt-5 lg:mt-10" />}
         </div>
       </div>
       </main>
