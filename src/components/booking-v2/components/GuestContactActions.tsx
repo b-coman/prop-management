@@ -51,7 +51,7 @@ import { ro } from 'date-fns/locale';
 import { readRefusal } from '../utils/refusal';
 
 /** Where on the page the control was pressed. Reported so the dead-end rescue can be counted apart. */
-export type TalkPosition = 'summary_panel' | 'mobile_bar' | 'mobile_header' | 'unavailable_dates' | 'entry_bar';
+export type TalkPosition = 'summary_panel' | 'mobile_bar' | 'mobile_header' | 'unavailable_dates' | 'entry_bar' | 'entry_panel';
 
 export interface OtaLink {
   /** Channel id — 'airbnb', 'booking.com', 'vrbo'. */

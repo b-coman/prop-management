@@ -440,7 +440,11 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
                   156px of a ~640-700px real Safari viewport (the screen height minus its chrome),
                   and on the no-dates entry screen that pushed the priced openings below the fold and
                   sliced one in half. Side by side they cost 68px. The value already renders through
-                  `formatDateShort` on mobile, so only the PLACEHOLDER had to shrink to fit. */}
+                  `formatDateShort` on mobile, so only the PLACEHOLDER had to shrink to fit.
+                  The short placeholder is used again from lg to xl, where the picker sits in a
+                  371-415px column. Each field used to carry a 180px minimum width there, so at
+                  1024-1150px the two fields overlapped and the check-out field ran out of the card
+                  (iPad landscape, small laptops; measured on production 9 Dec). */}
               <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 {/* Check-in Date Picker */}
                 <div className="space-y-1.5 sm:space-y-2">
@@ -456,11 +460,11 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
                       <Button
                         variant="outline"
                         className={cn(
-                          "w-full justify-start text-left font-normal h-11 px-3 sm:px-4 md:min-w-[200px] lg:min-w-[180px]",
+                          "w-full min-w-0 justify-start overflow-hidden text-left font-normal h-11 px-3 sm:px-4",
                           !checkInDate && "text-muted-foreground"
                         )}
                       >
-                        <Calendar className="mr-2 h-4 w-4" />
+                        <Calendar className="mr-2 h-4 w-4 flex-shrink-0" />
                         {checkInDate ? (
                           <>
                             <span className="block sm:hidden">{formatDateShort(checkInDate)}</span>
@@ -469,8 +473,8 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
                           </>
                         ) : (
                           <>
-                            <span className="block sm:hidden">{t('booking.pickDate', 'Pick a date')}</span>
-                            <span className="hidden sm:block">{t('booking.selectYourDates', 'Select your dates')}</span>
+                            <span className="block truncate sm:hidden lg:block xl:hidden">{t('booking.pickDate', 'Pick a date')}</span>
+                            <span className="hidden truncate sm:block lg:hidden xl:block">{t('booking.selectYourDates', 'Select your dates')}</span>
                           </>
                         )}
                       </Button>
@@ -546,12 +550,12 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
                       <Button
                         variant="outline"
                         className={cn(
-                          "w-full justify-start text-left font-normal h-11 px-3 sm:px-4 md:min-w-[200px] lg:min-w-[180px]",
+                          "w-full min-w-0 justify-start overflow-hidden text-left font-normal h-11 px-3 sm:px-4",
                           !checkOutDate && "text-muted-foreground"
                         )}
                         disabled={!checkInDate}
                       >
-                        <Calendar className="mr-2 h-4 w-4" />
+                        <Calendar className="mr-2 h-4 w-4 flex-shrink-0" />
                         {checkOutDate ? (
                           <>
                             <span className="block sm:hidden">{formatDateShort(checkOutDate)}</span>
@@ -560,8 +564,8 @@ export function DateAndGuestSelector({ className }: DateAndGuestSelectorProps) {
                           </>
                         ) : (
                           <>
-                            <span className="block sm:hidden">{t('booking.pickDate', 'Pick a date')}</span>
-                            <span className="hidden sm:block">{t('booking.selectDate', 'Select date')}</span>
+                            <span className="block truncate sm:hidden lg:block xl:hidden">{t('booking.pickDate', 'Pick a date')}</span>
+                            <span className="hidden truncate sm:block lg:hidden xl:block">{t('booking.selectDate', 'Select date')}</span>
                           </>
                         )}
                       </Button>

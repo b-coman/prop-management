@@ -194,12 +194,22 @@ export async function buildExampleStays(
     // (b) holidays / school breaks overlapping this run (not necessarily a bridge)
     for (const o of occasions) {
       if (o.endDate < run.start || o.startDate > run.end) continue;
+      // A minor holiday (a legal day off that does not move leisure demand by itself, per the seeded
+      // calendar) on a Saturday or Sunday gives nobody a day off, so it is no reason to travel.
+      // Anchoring on it offered Sunday-Wednesday as "24 Ianuarie la munte" for 2027 and outranked
+      // every free weekend (80 points against 65). The weekend candidates in (c) cover that weekend.
+      if (o.type === 'minor' && o.startDate === o.endDate && [0, 6].includes(weekdayOf(o.startDate))) continue;
       const multiDay = nightsBetween(o.startDate, addDays(o.endDate, 1)) >= 4;
       push(maxYmd(o.startDate, run.start, today), multiDay ? 4 : 3, 'occasion', o.name, 80);
     }
-    // (c) a weekend within this run (Fri→Mon, else Sat→Mon)
+    // (c) a weekend within this run: Friday to Sunday, longer only where the minimum stay demands it
+    //     (else Sat→Mon). It was Friday to Monday, which is not what people look for: on 9 Dec the
+    //     coming weekend had 8 searches as Fri-Sun and none as Fri-Mon, and the property page's
+    //     free-weekends widget already offers Fri-Sun, so the booking page quoted the same weekend
+    //     as 3 nights for 1,719 lei against the widget's 2 nights for 1,297. Same principle as (a):
+    //     propose close to the minimum.
     const fri = firstWeekday(run, 5);
-    if (fri) push(fri, 3, 'weekend', null, 50);
+    if (fri) push(fri, 2, 'weekend', null, 50);
     else { const sat = firstWeekday(run, 6); if (sat) push(sat, 2, 'weekend', null, 45); }
     // (d) default fallback so the section is never empty when inventory exists
     push(maxYmd(run.start, today), 3, 'default', null, 20);

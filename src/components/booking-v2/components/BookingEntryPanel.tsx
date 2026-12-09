@@ -24,9 +24,12 @@
  * first version put it below, and on a real device (Safari's chrome takes ~18% of the screen, which
  * an iframe does not model) the first opening was sliced in half by the sticky bar. Offering two
  * priced windows before three empty fields is also simply the better order for someone who does not
- * have dates yet. Desktop keeps the boxed version in its workspace column.
+ * have dates yet. Desktop shows it boxed, straight under the picker (since 9 Dec; before that it
+ * floated in the workspace column, see BookingPageV2).
  *
- * Talking lives in the sticky bar the container renders beneath this, not here — see `entry_bar`.
+ * Talking: on phones and tablets it lives in the sticky bar the container renders beneath this - see
+ * `entry_bar`. Desktop has no sticky bar, so `withTalk` adds WhatsApp and Call at the foot of the box
+ * there, as the refusal panel does. Before that, a desktop visitor without dates had no way to ask.
  *
  * DEGRADES TO NOTHING, NEVER TO A LIE. `buildExampleStays` returns `[]` rather than throwing when
  * there is no honest inventory to show, and the season strip renders only if the property actually
@@ -43,6 +46,7 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { trackUiEvent } from '@/lib/tracking';
 import { formatShortRange } from '@/lib/date-short';
 import type { PropertyImage } from '@/types';
+import { TalkActions } from './GuestContactActions';
 
 /** One proposed opening, resolved server-side. Mirrors `ExampleStay` minus the multilingual label. */
 export interface EntryStay {
@@ -78,7 +82,7 @@ const atNoonUtc = (ymd: string) => {
   return new Date(Date.UTC(y, m - 1, d, 12, 0, 0, 0));
 };
 
-export function BookingEntryPanel({ stays = [] }: { stays?: EntryStay[] }) {
+export function BookingEntryPanel({ stays = [], withTalk = false }: { stays?: EntryStay[]; withTalk?: boolean }) {
   const { property, setCheckInDate, setCheckOutDate, setGuestCount } = useBooking();
   const { t, currentLang } = useLanguage();
   const { formatPrice, convertToSelectedCurrency } = useCurrency();
@@ -192,6 +196,18 @@ export function BookingEntryPanel({ stays = [] }: { stays?: EntryStay[] }) {
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {withTalk && (
+        // Desktop only, like the refusal panel's footer: narrower screens have WhatsApp pinned in the
+        // sticky bar, and a second copy mid-page would compete with it. `!mt-5`: the parent's
+        // space-y-3 would otherwise win and squeeze the divider to 12px.
+        <div className="!mt-5 hidden flex-col gap-3 border-t border-border pt-4 lg:flex">
+          <p className="text-sm text-muted-foreground">
+            {t('booking.askWhatIsFree', "Or ask us, we'll tell you what's free.")}
+          </p>
+          <TalkActions position="entry_panel" variant="no-dates" />
         </div>
       )}
     </div>

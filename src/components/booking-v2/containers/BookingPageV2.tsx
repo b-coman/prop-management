@@ -360,7 +360,7 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
       <RenderTracker name="BookingPageV2-Content" data={{ currentLang, propertyName }} />
       {/* Mobile Header - Arrow + Property + Currency/Language */}
       <div className="sticky top-0 z-40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border md:hidden">
-        <div className="container px-4 py-3">
+        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
           <div className="flex items-center justify-between">
             {/* Left: Arrow + Property Name */}
             <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -391,8 +391,11 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
 
 
       {/* Desktop Header */}
+      {/* Same width and padding as <main>, so the back link lines up with the content under it.
+          It was `container`, which this project does not centre: the link sat against the window's
+          left edge on every desktop and the selectors stopped short of the content's right edge. */}
       <div className="hidden md:block border-b border-border bg-background">
-        <div className="container py-4">
+        <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
             <Link 
               href={`/properties/${property.slug}`}
@@ -468,6 +471,22 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
             </Card>
           )}
 
+          {/* No dates, DESKTOP: the free dates go in the same place, under the picker. They used to be
+              a 448px box centred in the workspace column, vertically centred in a 384px area, so its
+              top sat ~60px below the picker's and its edges lined up with nothing. The left column
+              under the picker held an empty "select your dates to see the price" card instead, which
+              repeated the picker's own prompt and pushed the house below the fold, while the bottom
+              half of the right column stayed blank (left ended at 1128px, right at 630px, 1440x900).
+              The house now fills the right column, as on a refusal. Phones keep their own version
+              above the picker (lg:hidden block at the top of this column). */}
+          {!hasValidDates && (
+            <Card className="mt-4 hidden lg:block">
+              <CardContent className="!p-card">
+                <BookingEntryPanel stays={entryStays} withTalk />
+              </CardContent>
+            </Card>
+          )}
+
           {/* Mobile: the ARRIVAL LINE only. This block used to carry the "Rezervi un sejur de N nopți
               pentru N Oaspeți" heading too, which I added for warmth without noticing that the
               collapsed strip immediately above already says "sep 7-sep 10 • 3 nopți · 3". Between
@@ -482,8 +501,9 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
             </div>
           )}
 
-          {/* Desktop: Control Panel - Sticky */}
-          <div className="hidden lg:block lg:sticky lg:top-4 mt-6">
+          {/* Desktop: Control Panel - Sticky. Empty with no dates (the free dates sit above it), so no
+              margin then, or the column would carry 24px of nothing. */}
+          <div className={`hidden lg:block lg:sticky lg:top-4 ${hasValidDates ? 'mt-6' : ''}`}>
             {hasValidPricing && pricing ? (
               <Card className="overflow-hidden">
                 <CardContent className="p-6 space-y-4">
@@ -638,10 +658,13 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
                   </div>
                 </CardContent>
               </Card>
-            ) : datesRefused ? (
+            ) : datesRefused || !hasValidDates ? (
               // Nothing in the panel slot on a refusal. This used to hold a third copy of the refusal
               // heading under a booked-calendar icon; the refusal panel right under the picker now
-              // explains it once, with the alternatives and their prices.
+              // explains it once, with the alternatives and their prices. Nothing with no dates
+              // either: the free-dates card under the picker is the content there, and the grey
+              // "select your dates" glyph only repeated the picker's own prompt. The glyph remains
+              // for the moment between choosing dates and getting the price.
               null
             ) : (
               <Card>
@@ -662,7 +685,7 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
                 safe because a sticky box stops sticking at the bottom of its containing block, and
                 the left column is what sets the grid row height (325 + 24 + 928 = 1277, the row
                 exactly), so the page grows with the panel and its bottom stays reachable. */}
-            {!datesRefused && (
+            {!datesRefused && hasValidDates && (
               <BookingReassurance
                 className="mt-4"
                 cancellationPolicy={cancellationPolicy}
@@ -1031,15 +1054,17 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
             </div>
           )}
 
-          {/* Refused, DESKTOP: the workspace column carries the house - photo, cancellation, payment,
-              reviews - beside the alternatives on the left. On a refusal there is no form for this
-              column, and with the reassurance under the picker as well the left side ran ~400px
-              longer than the right, leaving the bottom right of the first screen empty.
+          {/* Refused or no dates, DESKTOP: the workspace column carries the house - photo,
+              cancellation, payment, reviews - beside the picker and its answer on the left. Neither
+              state has a form for this column, and with the reassurance under the picker as well the
+              left side ran ~400-500px longer than the right, leaving the bottom right of the first
+              screen empty.
 
-              Deliberately NO OTA links in this state: the calendar is iCal-synced, so a date taken
+              On a refusal, deliberately NO OTA links: the calendar is iCal-synced, so a date taken
               direct is taken on Airbnb and Booking too, and a stay refused for being too short could
-              be booked there with commission. */}
-          {datesRefused && (
+              be booked there with commission. With no dates the OTA chips follow below, as the last
+              thing in the column. */}
+          {(datesRefused || !hasValidDates) && (
             <div className="hidden lg:block">
               <BookingReassurance
                 cancellationPolicy={cancellationPolicy}
@@ -1048,22 +1073,6 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
                 canArrangeDeposit={!!property?.contactPhone}
                 heroImage={heroImage}
               />
-            </div>
-          )}
-
-          {/* No dates selected — the busiest entry to this funnel, see BookingEntryPanel for the
-              numbers and for what this used to be. The grey calendar glyph and "choose your dates in
-              the control panel" are gone: on a phone there is no control panel, and the fields are
-              already 200px above, so it asked the same question twice and spent the whole first
-              screen doing it. Desktop keeps the same slot and gets the same content, which is a
-              better use of that column than an icon was. */}
-          {!canShowBookingOptions && !hasValidDates && (
-            <div className="hidden lg:flex lg:min-h-96 lg:items-center lg:justify-center">
-              <Card className="w-full max-w-md">
-                <CardContent className="px-5 py-5">
-                  <BookingEntryPanel stays={entryStays} />
-                </CardContent>
-              </Card>
             </div>
           )}
 
@@ -1138,7 +1147,7 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
           {/* The explanatory line above the button is gone, deliberately. It cost 24px on a viewport
               that could not seat the date picker without scrolling, and the button already says
               "Scrie-mi pe WhatsApp" - the sentence was restating the control beneath it. */}
-          <div className="container px-4 py-3">
+          <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
             <TalkActions position="entry_bar" variant="no-dates" solo />
           </div>
         </StickyBottomBar>
@@ -1148,7 +1157,7 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
           way forward buried mid-scroll. If we cannot offer a price we can still offer a person. */}
       {!(hasValidPricing && pricing) && hasValidDates && !isLoadingPricing && hasPricingAnswer && (
         <StickyBottomBar>
-          <div className="container px-4 py-3">
+          <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
             <p className="mb-2 text-center text-xs text-muted-foreground">
               {refusal?.kind === 'min-stay'
                 ? t('booking.askAQuestion', 'Have a question? Message us.')
@@ -1162,7 +1171,7 @@ function BookingPageContent({ className, otaLinks = [], entryStays = [], cancell
       {/* Mobile Sticky Bottom Bar - Professional Design */}
       {hasValidPricing && pricing && (
         <StickyBottomBar>
-          <div className="container px-4 py-3">
+          <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
             {/* Compact Price Header with Details Link */}
             {/* `items-baseline`, not `items-center`. The row's height is set by the 2xl price, so
                 centring put "Detalii preț" level with the MIDDLE of that number while the text it
