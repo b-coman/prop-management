@@ -130,7 +130,11 @@ export async function buildExampleStays(
 
   // 5. Occasions the free runs can borrow a true reason from (holidays + derived long-weekend/bridge
   //    windows), restricted to ones overlapping the search window. Same source + algorithms as the analyst.
-  const holidays = await getHolidays();
+  // The ministry's February window ("Vacanta mobila (fereastra)", 15 Feb - 7 Mar 2027) is the range
+  // inside which each county picks its one-week break, so nobody is off for all of it. Anchoring on
+  // its first day offered 15-19 Feb, a school week in Bucharest. The week a county actually chose is
+  // seeded as its own row (RO_vacanta-mobila-bucuresti_2027), and that row is the one to sell.
+  const holidays = (await getHolidays()).filter(h => !norm(h.name).includes('fereastra'));
   const occasions = computeOccasions(holidays, asOf, 40).filter(o => o.startDate <= searchEnd && o.endDate >= searchStart);
   // A stay is named after the shortest occasion inside its own nights, so a holiday beats the school
   // break around it: 25-30 Dec is "Crăciun la munte", not "Vacanța de iarnă la munte" (owner,

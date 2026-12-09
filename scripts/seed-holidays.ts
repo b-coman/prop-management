@@ -26,6 +26,9 @@ const SRC_HOL_2027 = 'https://zilelibere.com/zilelibere2027.html';
 const SRC_HOL_2028 = 'https://zilelibere.com/zilelibere2028.html';
 const SRC_SCHOOL_2025 = 'OMEC nr. 3463/2025 — https://idays.ro/vacante/2025-2026';
 const SRC_SCHOOL = 'https://www.edupedu.ro/oficial-calendarul-anului-scolar-2026-2027-publicat-in-monitorul-oficial-cursurile-incep-pe-7-septembrie-si-se-incheie-pe-18-iunie/';
+// ISMB decision under OMEC 3194/2026, as reported by Edupedu (3 Apr 2026). ISMB's own site has no
+// direct link to the document.
+const SRC_MOBILA_B_2027 = 'ISMB, OMEC 3194/2026 - https://www.edupedu.ro/vacanta-mobila-2027-pentru-elevii-din-bucuresti-este-programata-in-perioada-22-27-februarie-2027-anunta-ismb/';
 
 type Row = {
   slug: string; name: string; startDate: string; endDate: string;
@@ -107,7 +110,9 @@ const ROWS: Row[] = [
   { slug: 'scoala-start', name: 'Inceputul cursurilor 2026-2027', startDate: '2026-09-07', endDate: '2026-09-07', type: 'school-break', source: SRC_SCHOOL, official: true, notes: 'Marker, not a break. Courses run 7 Sep 2026 -> 18 Jun 2027 (36 weeks). Anything before this date sells on "before school starts".' },
   { slug: 'vacanta-toamna', name: 'Vacanta de toamna', startDate: '2026-10-24', endDate: '2026-11-01', type: 'school-break', source: SRC_SCHOOL, official: true, notes: '9 days. The main autumn family window.' },
   { slug: 'vacanta-iarna', name: 'Vacanta de iarna', startDate: '2026-12-23', endDate: '2027-01-10', type: 'school-break', source: SRC_SCHOOL, official: true, notes: '19 days, contains Craciun (Fri-Sat) and Anul Nou.' },
-  { slug: 'vacanta-mobila-fereastra', name: 'Vacanta mobila (fereastra)', startDate: '2027-02-15', endDate: '2027-03-07', type: 'school-break', source: SRC_SCHOOL, official: true, notes: 'NOT a 3-week break. Each county picks ONE week inside this window; Bucuresti\'s choice is the one that matters for Prahova. Treat as uncertain until the county decision is known.' },
+  { slug: 'vacanta-mobila-fereastra', name: 'Vacanta mobila (fereastra)', startDate: '2027-02-15', endDate: '2027-03-07', type: 'school-break', source: SRC_SCHOOL, official: true, notes: 'NOT a 3-week break. Each county picks ONE week inside this window; Bucuresti\'s choice is the one that matters for Prahova. Bucuresti chose 22-28 Feb, seeded as its own row (vacanta-mobila-bucuresti): plan on that row, not on this window.' },
+  // Bucuresti's week inside the window above. Same shape as the autumn break: first free day to last.
+  { slug: 'vacanta-mobila-bucuresti', name: 'Vacanta mobila Bucuresti', startDate: '2027-02-20', endDate: '2027-02-28', type: 'school-break', source: SRC_MOBILA_B_2027, official: true, notes: 'ISMB set 22-27 Feb: classes end Fri 19 Feb and resume Mon 1 Mar, so 9 days with both weekends. playtech.ro (15 Sep 2026) puts Ilfov, Prahova, Brasov and Dambovita in the same week; Buzau is 1-7 Mar.' },
   { slug: 'vacanta-primavara', name: 'Vacanta de primavara', startDate: '2027-04-24', endDate: '2027-05-04', type: 'school-break', source: SRC_SCHOOL, official: true, notes: '11 days, wraps the Orthodox Easter window (30 Apr - 3 May).' },
   { slug: 'vacanta-vara', name: 'Vacanta de vara', startDate: '2027-06-19', endDate: '2027-09-05', type: 'school-break', source: SRC_SCHOOL, official: true, notes: 'Courses end 18 Jun 2027.' },
 ];
