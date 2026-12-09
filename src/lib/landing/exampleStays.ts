@@ -341,18 +341,21 @@ function describe(c: Candidate): { label: Ml; occasion: string | null } {
       return { label: { ro: 'Vacanța de toamnă la munte', en: 'Autumn school break in the mountains' }, occasion: 'Vacanța de toamnă' };
     if (n.includes('vacanta de iarna'))
       return { label: { ro: 'Vacanța de iarnă la munte', en: 'Winter school break in the mountains' }, occasion: 'Vacanța de iarnă' };
+    // "Vacanța mobilă" is the ministry's name; parents and the news say "vacanța de schi", and the
+    // owner chose it (2026-12-09). Keep labels short: the rows show them on one line and cut the rest
+    // with "...". The old English label (301px) was cut at every screen size.
     if (n.includes('vacanta mobila'))
-      return { label: { ro: 'Vacanța mobilă la munte', en: 'The February school break in the mountains' }, occasion: 'Vacanța mobilă' };
+      return { label: { ro: 'Vacanța de schi la munte', en: 'School ski break' }, occasion: 'Vacanța de schi' };
     if (n.includes('craciun'))
       return { label: { ro: 'Crăciun la munte', en: 'Christmas in the mountains' }, occasion: 'Crăciun' };
     if (n.includes('anul nou') || n.includes('revelion'))
       return { label: { ro: 'Revelion la munte', en: 'New Year in the mountains' }, occasion: 'Revelion' };
     if (n.includes('adormirea') || n.includes('sfanta maria'))
-      return { label: { ro: 'Sfânta Maria la munte', en: 'A holiday weekend in the mountains' }, occasion: 'Sfânta Maria' };
+      return { label: { ro: 'Sfânta Maria la munte', en: 'Holiday weekend' }, occasion: 'Sfânta Maria' };
     if (n.includes('boboteaza'))
-      return { label: { ro: 'Bobotează la munte', en: 'A holiday weekend in the mountains' }, occasion: 'Bobotează' };
+      return { label: { ro: 'Bobotează la munte', en: 'Holiday weekend' }, occasion: 'Bobotează' };
     if (n.includes('unirii'))
-      return { label: { ro: '24 Ianuarie la munte', en: 'A holiday weekend in the mountains' }, occasion: '24 Ianuarie' };
+      return { label: { ro: '24 Ianuarie la munte', en: 'Holiday weekend' }, occasion: '24 Ianuarie' };
     if (n.includes('inceputul cursurilor') || n.includes('vacanta de vara'))
       return { label: { ro: 'Ultimele zile de vară', en: 'The last days of summer' }, occasion: 'Sfârșit de vară' };
     // generic occasion (unknown holiday) — use its own name, minus any bracketed note. The seeded

@@ -50,10 +50,10 @@ describe('buildExampleStays and the February school break', () => {
   it("offers the week Bucharest chose, once, under the school-break label", async () => {
     mockHolidays.mockResolvedValue([WINDOW, BUCURESTI]);
     const stays = await buildExampleStays('p', FEBRUARY, { asOf: AS_OF, maxStays: 4 });
-    const breakStays = stays.filter((s) => s.occasion === 'Vacanța mobilă');
+    const breakStays = stays.filter((s) => s.occasion === 'Vacanța de schi');
     expect(breakStays).toHaveLength(1);
     expect(breakStays[0]).toMatchObject({ start: '2027-02-20', end: '2027-02-24', nights: 4 });
-    expect(breakStays[0].label).toEqual({ ro: 'Vacanța mobilă la munte', en: 'The February school break in the mountains' });
+    expect(breakStays[0].label).toEqual({ ro: 'Vacanța de schi la munte', en: 'School ski break' });
   });
 
   it('keeps every other school break', async () => {
