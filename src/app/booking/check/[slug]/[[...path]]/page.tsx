@@ -323,6 +323,17 @@ export default async function BookingCheckPage({ params, searchParams }: Booking
     logger.error('Error pre-fetching hero image', error as Error, { slug: property.slug });
     // Continue without the hero image if it fails
   }
+  // December to February (the winter months of the seasonal line in BookingEntryPanel), the house
+  // photo is the property's first photo tagged both 'winter' and 'exterior'. The hero is a summer
+  // facade, and it sat under "În serile de iarnă..." on every winter visit. A property opts in by
+  // tagging a photo; without one the hero stays. The 3:1 frame crops from the centre, so pick a
+  // photo with the house in the middle (for Prahova: the snowy path shot, first of the three).
+  if ([11, 0, 1].includes(new Date().getMonth())) {
+    const winterHouse = (property.images ?? []).find(
+      (img) => !img.archived && img.tags?.includes('winter') && img.tags?.includes('exterior'),
+    );
+    if (winterHouse) heroImage = winterHouse.displayUrl || winterHouse.url || heroImage;
+  }
 
   // Get property theme ID for consistent theming
   const propertyThemeId = property.themeId;
