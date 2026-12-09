@@ -337,6 +337,8 @@ function describe(c: Candidate): { label: Ml; occasion: string | null } {
       return { label: { ro: 'Vacanța de toamnă la munte', en: 'Autumn school break in the mountains' }, occasion: 'Vacanța de toamnă' };
     if (n.includes('vacanta de iarna'))
       return { label: { ro: 'Vacanța de iarnă la munte', en: 'Winter school break in the mountains' }, occasion: 'Vacanța de iarnă' };
+    if (n.includes('vacanta mobila'))
+      return { label: { ro: 'Vacanța mobilă la munte', en: 'The February school break in the mountains' }, occasion: 'Vacanța mobilă' };
     if (n.includes('craciun'))
       return { label: { ro: 'Crăciun la munte', en: 'Christmas in the mountains' }, occasion: 'Crăciun' };
     if (n.includes('anul nou') || n.includes('revelion'))
@@ -349,8 +351,10 @@ function describe(c: Candidate): { label: Ml; occasion: string | null } {
       return { label: { ro: '24 Ianuarie la munte', en: 'A holiday weekend in the mountains' }, occasion: '24 Ianuarie' };
     if (n.includes('inceputul cursurilor') || n.includes('vacanta de vara'))
       return { label: { ro: 'Ultimele zile de vară', en: 'The last days of summer' }, occasion: 'Sfârșit de vară' };
-    // generic occasion (unknown holiday) — use its own name
-    return { label: { ro: `${c.occasionName} la munte`, en: `${c.occasionName} in the mountains` }, occasion: c.occasionName };
+    // generic occasion (unknown holiday) — use its own name, minus any bracketed note. The seeded
+    // names are internal: "Vacanta mobila (fereastra)" reached the homepage widget verbatim on 9 Dec.
+    const name = c.occasionName.replace(/\s*\([^)]*\)/g, '').trim();
+    return { label: { ro: `${name} la munte`, en: `${name} in the mountains` }, occasion: name };
   }
   if (c.kind === 'weekend') {
     return c.nights >= 3

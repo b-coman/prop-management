@@ -98,7 +98,10 @@ export function OpenStays({ content }: { content: OpenStaysContent }) {
   });
 
   const list = (
-    <div className={cn('grid gap-2 md:gap-3', variant === 'section' ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3')}>
+    // grid-cols-1, not an implicit column: an implicit track is sized `auto`, so it grew to the
+    // longest label instead of letting it truncate, and a long one pushed the whole homepage 14px
+    // past a 390px phone (9 Dec, "Vacanta mobila (fereastra) in the mountains").
+    <div className={cn('grid grid-cols-1 gap-2 md:gap-3', variant === 'section' ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3')}>
       {rows.map((r, i) => (
         <Link
           key={`${r.start}-${r.end}`}
