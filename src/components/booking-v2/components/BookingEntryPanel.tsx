@@ -69,7 +69,7 @@ const SEASONS: { months: number[]; key: string; fallback: string; tags: string[]
   { months: [8, 9, 10], key: 'booking.seasonAutumn', tags: ['autumn', 'fire', 'evening', 'garden'],
     fallback: 'Autumn is quiet up here. Warm days, fires in the evening, and the grill going late.' },
   { months: [11, 0, 1], key: 'booking.seasonWinter', tags: ['fireplace', 'evening', 'interior', 'living-room'],
-    fallback: 'In winter the house warms up fast, and the snow stays until March.' },
+    fallback: 'On winter evenings, everyone gathers around the fire.' },
   { months: [2, 3, 4], key: 'booking.seasonSpring', tags: ['garden', 'landscape', 'view', 'exterior'],
     fallback: 'In spring the hill turns green. It is the quietest time of the year.' },
   { months: [5, 6, 7], key: 'booking.seasonSummer', tags: ['playground', 'hammock', 'bbq', 'kids'],
@@ -156,7 +156,8 @@ export function BookingEntryPanel({ stays = [], withTalk = false }: { stays?: En
               />
             </div>
           )}
-          <p className="min-w-0 text-sm leading-relaxed text-muted-foreground">{season.line}</p>
+          {/* text-balance: without it a desktop line could leave one word alone on the second line. */}
+          <p className="min-w-0 text-balance text-sm leading-relaxed text-muted-foreground">{season.line}</p>
         </div>
       )}
 
