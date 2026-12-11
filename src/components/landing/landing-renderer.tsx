@@ -32,8 +32,22 @@ import { pluralForm } from '@/lib/plural';
 /** Anchor the hero button scrolls to. Language-neutral on purpose: the id is a target, not copy. */
 const STAYS_ANCHOR = 'stays';
 
-/** `locale` comes from the language registry: ro-RO and en-GB, as this always printed, and ru-RU. */
-function fmtRange(start: string, end: string, locale: string): string {
+/**
+ * English and Romanian keep exactly what this always printed ("7 ian. – 10 ian."). Other languages get
+ * "7-10 января" / "28 декабря - 3 января": a plain hyphen rather than the formatter's en dash, and the
+ * long month, which Russian needs in the genitive. In UTC, so a visitor west of Greenwich doesn't see
+ * the day before. (Whether en/ro should switch too is the owner's call: the en dash breaks his rule.)
+ */
+function fmtRange(start: string, end: string, locale: string, keepEnRoFormat: boolean): string {
+  if (!keepEnRoFormat) {
+    try {
+      const a = new Date(start), b = new Date(end);
+      const long = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+      return a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth()
+        ? `${a.getUTCDate()}-${long.format(b)}`
+        : `${long.format(a)} - ${long.format(b)}`;
+    } catch { return `${start} - ${end}`; }
+  }
   const f = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
   try { return `${f.format(new Date(start))} – ${f.format(new Date(end))}`; } catch { return `${start} – ${end}`; }
 }
@@ -101,12 +115,12 @@ function LiteFooter({ m, onNav }: { m: LandingModel; onNav: (destination: string
             {email && <p>{email}</p>}
           </div>
         )}
+        <p className="text-xs">© {new Date().getFullYear()} {m.propertyName}. {L.rights}</p>
         <p className="text-xs">
-          © {new Date().getFullYear()} {m.propertyName}. {L.rights}
-          {' · '}
           <Link href={m.legalLinks.privacy} className="underline hover:text-foreground" onClick={() => onNav('/privacy-policy')}>
             {L.privacyPolicy}
           </Link>
+          {L.legalLanguageNote ? ` (${L.legalLanguageNote})` : null}
           {' · '}
           <Link href={m.legalLinks.terms} className="underline hover:text-foreground" onClick={() => onNav('/terms-of-service')}>
             {L.terms}
@@ -143,6 +157,13 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
   const L = m.labels;
   const nightsWord = (n: number) => pluralForm(L.nights, n, L.dateLocale);
   const reviewsWord = (n: number) => pluralForm(L.reviews, n, L.dateLocale);
+  // English and Romanian pages print dates and the rating exactly as they always have; other
+  // languages get their own conventions (Russian writes 4,9 with a decimal comma).
+  const keepEnRoFormat = lang === 'en' || lang === 'ro';
+  const ratingNumber = (avg: number) => keepEnRoFormat
+    ? avg.toFixed(1)
+    : avg.toLocaleString(L.dateLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const range = (start: string, end: string) => fmtRange(start, end, L.dateLocale, keepEnRoFormat);
 
   // The root layout's <ThemeProvider> (default 'airbnb') sets :root --primary inline; the shared Header's
   // applyThemeToHeader reads --primary FROM :root, so it would paint the header airbnb-red at the top.
@@ -270,7 +291,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                 {m.ratings && m.ratings.count > 0 && (
                   <li className="inline-flex items-center gap-1.5">
                     <Star className="h-4 w-4 flex-shrink-0 fill-amber-400 text-amber-400" aria-hidden />
-                    <span><span className="font-semibold">{m.ratings.average.toFixed(1)}</span>
+                    <span><span className="font-semibold">{ratingNumber(m.ratings.average)}</span>
                       <span className="text-muted-foreground sm:text-white/80"> · {m.ratings.count} {reviewsWord(m.ratings.count)}</span></span>
                   </li>
                 )}
@@ -413,7 +434,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                             <Button key={i} variant="outline" size="lg" asChild
                               className="h-auto flex-col gap-0.5 border-primary/30 bg-background py-3 hover:border-primary hover:bg-primary/5">
                               <Link href={s.bookUrl} onClick={() => track.trackStayClick(s, i)}>
-                                <span className="text-base font-semibold">{fmtRange(s.start, s.end, L.dateLocale)}</span>
+                                <span className="text-base font-semibold">{range(s.start, s.end)}</span>
                                 {extra && <span className="text-xs font-normal text-muted-foreground">{extra}</span>}
                               </Link>
                             </Button>
@@ -439,7 +460,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                       </span>
                       <p className="text-xl font-semibold sm:text-2xl">{featuredStay.label}</p>
                       <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                        <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtRange(featuredStay.start, featuredStay.end, L.dateLocale)}</span>
+                        <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{range(featuredStay.start, featuredStay.end)}</span>
                         <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{featuredStay.nights} {nightsWord(featuredStay.nights)}</span>
                       </div>
                       {featuredStay.note ? (
@@ -478,7 +499,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                           differs — in small grey text. Lead with what varies. */}
                       {s.dateLed ? (
                         <>
-                          <p className="text-lg font-semibold">{fmtRange(s.start, s.end, L.dateLocale)}</p>
+                          <p className="text-lg font-semibold">{range(s.start, s.end)}</p>
                           <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
                             {s.label ? <><span>{s.label}</span><span aria-hidden>·</span></> : null}
                             <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{s.nights} {nightsWord(s.nights)}</span>
@@ -488,7 +509,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                         <>
                           <p className="text-lg font-semibold">{s.label}</p>
                           <div className="mt-3 flex items-center gap-4 text-sm text-muted-foreground">
-                            <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtRange(s.start, s.end, L.dateLocale)}</span>
+                            <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{range(s.start, s.end)}</span>
                             <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{s.nights} {nightsWord(s.nights)}</span>
                           </div>
                         </>
@@ -582,7 +603,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                 <Star key={i} className={`h-6 w-6 ${i < Math.round(m.ratings!.average) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/30'}`} />
               ))}
             </div>
-            <p className="mt-2 text-lg font-semibold">{m.ratings.average.toFixed(1)} <span className="font-normal text-muted-foreground">{L.ratingFrom} {m.ratings.count} {reviewsWord(m.ratings.count)}</span></p>
+            <p className="mt-2 text-lg font-semibold">{ratingNumber(m.ratings.average)} <span className="font-normal text-muted-foreground">{L.ratingFrom} {m.ratings.count} {reviewsWord(m.ratings.count)}</span></p>
           </section>
         )}
 

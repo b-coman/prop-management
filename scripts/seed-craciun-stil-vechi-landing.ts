@@ -80,7 +80,7 @@ function buildDoc(eur: Record<number, number>) {
       headline: { ro: 'Crăciunul pe stil vechi, la munte', ru: 'Рождество в горах' },
       subcopy: {
         ro: 'Joi 7 - duminică 10 ianuarie, în Valea Prahovei. Toată cabana e doar a voastră: trei dormitoare, living cu șemineu, iar Sinaia e la 30 de minute.',
-        ru: 'С четверга, 7 января, по воскресенье, 10 января, в долине Праховы в Румынии. Весь дом в вашем распоряжении: три спальни и гостиная с камином. До Синаи 30 минут.',
+        ru: '7-10 января, с четверга по воскресенье, в долине Праховы в Румынии. Весь дом в вашем распоряжении: три спальни и гостиная с камином. До Синаи 30 минут на машине.',
       },
     },
     offer: { text: {
@@ -88,9 +88,9 @@ function buildDoc(eur: Record<number, number>) {
       ru: `7-10 января · 3 ночи · от ${eur[3]} € за весь дом, все налоги включены`,
     } },
     staysHeading: {
-      title: { ro: 'Datele de Crăciun pe stil vechi', ru: 'Даты на Рождество' },
+      title: { ro: 'Datele de Crăciun pe stil vechi', ru: 'Свободные даты на Рождество' },
       // 7 and 8 January are public holidays in Moldova, so Thursday to Sunday is four days off.
-      subtitle: { ro: 'Joi și vineri sunt libere: patru zile, trei nopți la munte.', ru: 'Четверг и пятница выходные: четыре дня и три ночи в горах.' },
+      subtitle: { ro: 'Joi și vineri sunt libere: patru zile, trei nopți la munte.', ru: '7 и 8 января в Молдове выходные: четыре дня и три ночи в горах.' },
     },
     exampleStays: [
       {
@@ -124,9 +124,10 @@ function buildDoc(eur: Record<number, number>) {
       // Written for Russian speakers in Moldova from an English draft, not translated line by line
       // from the Romanian. Russian place names: Комарник, Плоешти, Синая, замок Пелеш.
       ru: [
-        'Дом только ваш: три спальни, две ванные комнаты, полностью оборудованная кухня и большая гостиная с камином, где вечером собираются все вместе. Для долгих вечеров есть настольные игры и книги.',
-        'Комарник находится в долине Праховы, на главной дороге между Плоешти и Синаей. До Синаи с замком Пелеш и горнолыжными трассами около 30 минут на машине.',
-        'Заезд в четверг с 15:00, выезд в воскресенье до 11:00. Оплатить можно онлайн банковской картой или договориться в WhatsApp о предоплате 50% банковским переводом.',
+        // No books: they're in Romanian and English, so they promise this audience nothing.
+        'Дом только ваш: три спальни, две ванные комнаты, полностью оборудованная кухня и большая гостиная с камином, где по вечерам можно собраться всем вместе. Для долгих вечеров есть настольные игры.',
+        'Комарник находится в долине Праховы, на главной дороге между Плоешти и Синаей. До Синаи, где находятся замок Пелеш и горнолыжные трассы, около 30 минут на машине.',
+        'Заезд в четверг с 15:00, выезд в воскресенье до 11:00. Можно оплатить онлайн банковской картой или договориться в WhatsApp о предоплате 50% банковским переводом.',
       ].join('\n\n') },
     },
     closing: { subtitle: {
