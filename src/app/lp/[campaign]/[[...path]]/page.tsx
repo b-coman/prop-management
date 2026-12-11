@@ -11,7 +11,7 @@ import type { Metadata } from 'next';
 import { LanguageProvider } from '@/lib/language-system';
 import { getServerTranslations } from '@/lib/language-system/server-translations';
 import { LanguageHtmlUpdater } from '@/components/language-html-updater';
-import { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } from '@/lib/language-constants';
+import { LANDING_LANGUAGES, DEFAULT_LANGUAGE } from '@/lib/language-constants';
 import { getLandingConfig, buildLandingModel } from '@/lib/landing/getLanding';
 import { LandingRenderer } from '@/components/landing/landing-renderer';
 
@@ -28,7 +28,8 @@ export const dynamic = 'force-dynamic';
  */
 function langFromPath(path?: string[]): string | undefined {
   const seg = path?.[0];
-  return seg && SUPPORTED_LANGUAGES.includes(seg) ? seg : undefined;
+  // Landing pages may be in a language the rest of the site doesn't have (see language-constants).
+  return seg && LANDING_LANGUAGES.includes(seg) ? seg : undefined;
 }
 
 /** URL segment wins, then the campaign's own default, then the app default. */
@@ -36,7 +37,7 @@ function resolveLanguage(config: { defaultLanguage?: string } | null, path?: str
   const fromPath = langFromPath(path);
   if (fromPath) return fromPath;
   const fromConfig = config?.defaultLanguage;
-  if (fromConfig && SUPPORTED_LANGUAGES.includes(fromConfig)) return fromConfig;
+  if (fromConfig && LANDING_LANGUAGES.includes(fromConfig)) return fromConfig;
   return DEFAULT_LANGUAGE;
 }
 

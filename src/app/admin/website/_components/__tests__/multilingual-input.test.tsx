@@ -49,7 +49,7 @@ describe('MultilingualInput', () => {
     const onChange = jest.fn();
     render(<MultilingualInput label="Headline" value={{ ro: 'Salut', ru: 'Привет' }} onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'RU' }));
-    expect(screen.getByRole('textbox')).toHaveValue('Привет');
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Привет');
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Здравствуйте' } });
     expect(onChange).toHaveBeenLastCalledWith({ ro: 'Salut', ru: 'Здравствуйте' });
   });

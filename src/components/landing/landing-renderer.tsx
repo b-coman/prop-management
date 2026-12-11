@@ -26,20 +26,18 @@ import { sharedStayFacts } from '@/lib/landing/staysSummary';
 import type { LandingModel, LandingImage } from '@/lib/landing/contracts';
 import { displaySrc } from '@/lib/image-src';
 import { capacityParts, asLanguage } from '@/lib/occupancy';
+import { pluralForm } from '@/lib/plural';
 
-const t = (lang: string, en: string, ro: string) => (lang === 'ro' ? ro : en);
 
 /** Anchor the hero button scrolls to. Language-neutral on purpose: the id is a target, not copy. */
 const STAYS_ANCHOR = 'stays';
 
-function fmtRange(start: string, end: string, lang: string): string {
-  const loc = lang === 'ro' ? 'ro-RO' : 'en-GB';
-  const f = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short' });
+/** `locale` comes from the language registry: ro-RO and en-GB, as this always printed, and ru-RU. */
+function fmtRange(start: string, end: string, locale: string): string {
+  const f = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
   try { return `${f.format(new Date(start))} – ${f.format(new Date(end))}`; } catch { return `${start} – ${end}`; }
 }
 
-// RO needs the singular for 1 (noapte) vs plural (nopți); EN night/nights.
-const nightsWord = (n: number, lang: string) => (lang === 'ro' ? (n === 1 ? 'noapte' : 'nopți') : (n === 1 ? 'night' : 'nights'));
 
 /** One rule for money on this page. Bare `toLocaleString()` uses the RUNTIME's locale, which
  *  rendered "1,253 RON" — an English thousands separator — on a Romanian landing page. */
@@ -61,6 +59,69 @@ function ThemeAndCurrencyEffects({ baseCurrency }: { baseCurrency?: string }) {
   return null;
 }
 
+/**
+ * The header for a page whose language the site doesn't have (see `siteChrome` in contracts): the
+ * property's name and the WhatsApp button, nothing that leads into an en/ro page or offers a
+ * language menu. Not fixed, so the page reserves no room for it.
+ */
+function LiteHeader({ m, onWhatsApp }: { m: LandingModel; onWhatsApp: () => void }) {
+  return (
+    <header className="border-b bg-background">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3">
+        <span className="truncate text-base font-semibold sm:text-lg">{m.propertyName}</span>
+        {m.whatsappHref ? (
+          <Button variant="cta" size="sm" asChild className="shrink-0">
+            <a href={m.whatsappHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}>
+              <WhatsAppGlyph className="mr-1.5 h-4 w-4" />WhatsApp
+            </a>
+          </Button>
+        ) : m.phone ? (
+          <CallButton phone={m.phone} label={m.labels.callUs} size="compact" variant="outline" className="shrink-0" />
+        ) : null}
+      </div>
+    </header>
+  );
+}
+
+/** The matching footer: contact, and the legal pages, which open in the site language (said so). */
+function LiteFooter({ m, onNav }: { m: LandingModel; onNav: (destination: string) => void }) {
+  const L = m.labels;
+  const email = m.footer.contactInfo?.email;
+  return (
+    <footer className="border-t bg-muted/30">
+      <div className="mx-auto max-w-5xl space-y-3 px-5 py-8 text-sm text-muted-foreground">
+        <p className="font-semibold text-foreground">{m.propertyName}</p>
+        {(m.whatsappHref || m.phone || email) && (
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">{L.contact}</p>
+            {m.whatsappHref && (
+              <p><a href={m.whatsappHref} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">WhatsApp</a></p>
+            )}
+            {m.phone && <p>{m.phone}</p>}
+            {email && <p>{email}</p>}
+          </div>
+        )}
+        <p className="text-xs">
+          © {new Date().getFullYear()} {m.propertyName}. {L.rights}
+          {' · '}
+          <Link href={m.legalLinks.privacy} className="underline hover:text-foreground" onClick={() => onNav('/privacy-policy')}>
+            {L.privacyPolicy}
+          </Link>
+          {' · '}
+          <Link href={m.legalLinks.terms} className="underline hover:text-foreground" onClick={() => onNav('/terms-of-service')}>
+            {L.terms}
+          </Link>
+          {L.legalLanguageNote ? ` (${L.legalLanguageNote})` : null}
+          {' · '}
+          <button type="button" className="underline hover:text-foreground" onClick={() => window.dispatchEvent(new Event('open-cookie-settings'))}>
+            {L.cookieSettings}
+          </button>
+        </p>
+      </div>
+    </footer>
+  );
+}
+
 export function LandingRenderer({ m }: { m: LandingModel }) {
   // Every campaign page is this one template, so instrumenting here covers all of them — the two
   // live flights and every future one — without per-page work.
@@ -78,6 +139,10 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
   const themeStyles = themeToInlineStyles(theme);
   const fontUrl = theme.typography?.fontFamilyUrl;
   const lang = m.language;
+  // Every fixed label, already in the page language (resolved on the server, lib/landing/labels).
+  const L = m.labels;
+  const nightsWord = (n: number) => pluralForm(L.nights, n, L.dateLocale);
+  const reviewsWord = (n: number) => pluralForm(L.reviews, n, L.dateLocale);
 
   // The root layout's <ThemeProvider> (default 'airbnb') sets :root --primary inline; the shared Header's
   // applyThemeToHeader reads --primary FROM :root, so it would paint the header airbnb-red at the top.
@@ -128,7 +193,8 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
       <ThemeAndCurrencyEffects baseCurrency={m.baseCurrency} />
       {/* The shared header renders a 65px fixed bar below `lg`. Nothing reserved room for it, so it
           sat on top of the last of the footer. */}
-      <div style={themeStyles} className="flex min-h-screen flex-col bg-background pb-16 text-foreground lg:pb-0">
+      <div style={themeStyles} className={`flex min-h-screen flex-col bg-background text-foreground ${m.siteChrome ? 'pb-16 lg:pb-0' : ''}`}>
+        {m.siteChrome ? (
         <Header
           propertyName={m.propertyName}
           propertySlug={m.propertySlug}
@@ -145,6 +211,9 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
           bookingHref={hasStays ? `#${STAYS_ANCHOR}` : m.checkDatesUrl}
           onBookingClick={track.trackCtaClick}
         />
+        ) : (
+          <LiteHeader m={m} onWhatsApp={() => track.trackWhatsAppClick('landing_header')} />
+        )}
 
         {/* ── HERO ──
             OVERLAY ON DESKTOP, STACKED ON A PHONE, and the split is not a matter of taste. Measured
@@ -202,7 +271,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                   <li className="inline-flex items-center gap-1.5">
                     <Star className="h-4 w-4 flex-shrink-0 fill-amber-400 text-amber-400" aria-hidden />
                     <span><span className="font-semibold">{m.ratings.average.toFixed(1)}</span>
-                      <span className="text-muted-foreground sm:text-white/80"> · {m.ratings.count} {t(lang, 'reviews', 'recenzii')}</span></span>
+                      <span className="text-muted-foreground sm:text-white/80"> · {m.ratings.count} {reviewsWord(m.ratings.count)}</span></span>
                   </li>
                 )}
                 {(() => {
@@ -220,7 +289,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                       <span aria-hidden className="hidden text-white/40 sm:inline">·</span>
                       <Users className="h-4 w-4 flex-shrink-0" aria-hidden />
                       <span>
-                        {t(lang, 'Whole chalet,', 'Toată casa,')} {capacity.primary}
+                        {L.wholeChalet} {capacity.primary}
                         {capacity.qualifier ? <span className="text-muted-foreground sm:text-white/80"> {capacity.qualifier}</span> : null}
                       </span>
                     </li>
@@ -229,7 +298,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                 {m.advertisedRate && !m.hideAdvertisedRate ? (
                   <li className="inline-flex items-center gap-1.5">
                     <span aria-hidden className="hidden text-white/40 sm:inline">·</span>
-                    <span>{t(lang, 'from', 'de la')} <span className="font-semibold">{money(m.advertisedRate, lang)} {m.baseCurrency}</span>{t(lang, ' / night', ' / noapte')}{m.advertisedRateNote && !m.hideAdvertisedRate ? <span aria-hidden="true">*</span> : null}</span>
+                    <span>{L.from} <span className="font-semibold">{money(m.advertisedRate, lang)} {m.baseCurrency}</span>{L.perNight}{m.advertisedRateNote && !m.hideAdvertisedRate ? <span aria-hidden="true">*</span> : null}</span>
                   </li>
                 ) : null}
               </ul>
@@ -259,9 +328,9 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                     <a
                       href={`#${STAYS_ANCHOR}`}
                       onClick={() => track.trackCtaClick('hero')}
-                    ><CalendarDays className="mr-2 h-5 w-5" />{t(lang, 'Available dates', 'Date libere')}</a>
+                    ><CalendarDays className="mr-2 h-5 w-5" />{L.availableDates}</a>
                   ) : (
-                    <Link href={m.checkDatesUrl} onClick={() => track.trackCtaClick('hero')}><CalendarDays className="mr-2 h-5 w-5" />{t(lang, 'Check dates', 'Vezi datele')}</Link>
+                    <Link href={m.checkDatesUrl} onClick={() => track.trackCtaClick('hero')}><CalendarDays className="mr-2 h-5 w-5" />{L.checkDates}</Link>
                   )}
                 </Button>
               )}
@@ -269,10 +338,10 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                 <Button variant="outline" size="lg" asChild
                   className="w-full sm:w-auto sm:border-white sm:bg-white/10 sm:text-white sm:backdrop-blur-sm sm:hover:bg-white sm:hover:text-foreground">
                   <a href={m.whatsappHref} target="_blank" rel="noopener noreferrer" onClick={() => track.trackWhatsAppClick('landing_hero')}>
-                    <WhatsAppGlyph className="mr-2 h-5 w-5" />{t(lang, 'Message us on WhatsApp', 'Scrie-ne pe WhatsApp')}
+                    <WhatsAppGlyph className="mr-2 h-5 w-5" />{L.messageWhatsApp}
                   </a>
                 </Button>
-              ) : m.phone && <CallButton phone={m.phone} label={t(lang, 'Call us', 'Sună-ne')} size="lg" variant="outline"
+              ) : m.phone && <CallButton phone={m.phone} label={L.callUs} size="lg" variant="outline"
                 className="w-full sm:w-auto sm:border-white sm:bg-white/10 sm:text-white sm:backdrop-blur-sm sm:hover:bg-white sm:hover:text-foreground" />}
             </div>
             {/* The escape hatch, deliberately quiet. It has to exist — 41 of 154 dated booking views
@@ -284,7 +353,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                   href={m.checkDatesUrl}
                   onClick={() => track.trackCtaClick('hero_other_dates')}
                   className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground sm:text-white/80 sm:drop-shadow sm:hover:text-white"
-                >{t(lang, 'Looking for other dates?', 'Caut alte date')}</Link>
+                >{L.otherDates}</Link>
               </div>
             )}
           </div>
@@ -311,11 +380,11 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
           // without it the browser aligns the section top to the viewport top and the header covers it.
           <section id={STAYS_ANCHOR} className="scroll-mt-20 bg-muted/40 py-14 sm:py-20">
             <div className="mx-auto max-w-5xl px-5">
-              <h2 className="text-center text-2xl font-semibold sm:text-3xl">{m.staysHeading.title || t(lang, 'Stays that fit this window', 'Sejururi potrivite pentru această perioadă')}</h2>
+              <h2 className="text-center text-2xl font-semibold sm:text-3xl">{m.staysHeading.title || L.staysTitle}</h2>
               {/* A configured heading may deliberately carry no subtitle. Only fall back to the
                   default line when the page has not overridden the heading at all. */}
               {(m.staysHeading.subtitle || !m.staysHeading.title) && (
-                <p className="mx-auto mt-2 max-w-xl text-center text-muted-foreground">{m.staysHeading.subtitle || t(lang, 'Real dates, ready to book.', 'Date reale, gata de rezervare.')}</p>
+                <p className="mx-auto mt-2 max-w-xl text-center text-muted-foreground">{m.staysHeading.subtitle || L.staysSubtitle}</p>
               )}
               {m.staysLayout === 'dates' ? (
                 /* ── COMPACT: one offer, several dates ──────────────────────────────────────────
@@ -327,7 +396,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                   const shared = sharedStayFacts(m.exampleStays);
                   const summary = [
                     shared.label,
-                    shared.nights ? `${shared.nights} ${nightsWord(shared.nights, lang)}` : null,
+                    shared.nights ? `${shared.nights} ${nightsWord(shared.nights)}` : null,
                     shared.price ? `${money(shared.price, lang)} ${m.baseCurrency}` : null,
                     shared.note,
                   ].filter(Boolean).join(' \u00b7 ');
@@ -337,14 +406,14 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                       <div className="mt-7 flex flex-wrap items-stretch justify-center gap-3">
                         {m.exampleStays.map((s, i) => {
                           const extra = [
-                            !shared.nights ? `${s.nights} ${nightsWord(s.nights, lang)}` : null,
+                            !shared.nights ? `${s.nights} ${nightsWord(s.nights)}` : null,
                             !shared.price && s.priceHint ? `${money(s.priceHint, lang)} ${m.baseCurrency}` : null,
                           ].filter(Boolean).join(' \u00b7 ');
                           return (
                             <Button key={i} variant="outline" size="lg" asChild
                               className="h-auto flex-col gap-0.5 border-primary/30 bg-background py-3 hover:border-primary hover:bg-primary/5">
                               <Link href={s.bookUrl} onClick={() => track.trackStayClick(s, i)}>
-                                <span className="text-base font-semibold">{fmtRange(s.start, s.end, lang)}</span>
+                                <span className="text-base font-semibold">{fmtRange(s.start, s.end, L.dateLocale)}</span>
                                 {extra && <span className="text-xs font-normal text-muted-foreground">{extra}</span>}
                               </Link>
                             </Button>
@@ -366,12 +435,12 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                   <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
                     <div className="flex flex-col gap-2">
                       <span className="inline-flex w-fit items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
-                        {t(lang, 'Best value', 'Cea mai bună ofertă')}
+                        {L.bestValue}
                       </span>
                       <p className="text-xl font-semibold sm:text-2xl">{featuredStay.label}</p>
                       <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                        <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtRange(featuredStay.start, featuredStay.end, lang)}</span>
-                        <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{featuredStay.nights} {nightsWord(featuredStay.nights, lang)}</span>
+                        <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtRange(featuredStay.start, featuredStay.end, L.dateLocale)}</span>
+                        <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{featuredStay.nights} {nightsWord(featuredStay.nights)}</span>
                       </div>
                       {featuredStay.note ? (
                         <p className="text-sm font-medium text-primary">{featuredStay.note}</p>
@@ -380,13 +449,13 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                     <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
                       {featuredStay.priceHint ? (
                         <p className="text-sm text-muted-foreground">
-                          {t(lang, 'from', 'de la')}{' '}
+                          {L.from}{' '}
                           <span className="text-2xl font-bold text-foreground">{money(featuredStay.priceHint, lang)} {m.baseCurrency}</span>
                         </p>
                       ) : null}
                       <Button variant="cta" size="lg" asChild>
                         <Link href={featuredStay.bookUrl} onClick={() => track.trackStayClick(featuredStay, 0)}>
-                          {t(lang, 'Book this', 'Rezervă')}<ArrowRight className="ml-1 h-4 w-4" />
+                          {L.bookThis}<ArrowRight className="ml-1 h-4 w-4" />
                         </Link>
                       </Button>
                     </div>
@@ -395,7 +464,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
               )}
               {featuredStay && otherStays.length > 0 && (
                 <p className="mt-10 text-center text-sm font-medium text-muted-foreground">
-                  {t(lang, 'Or, if a full week is too much', 'Sau, dacă o săptămână întreagă e prea mult')}
+                  {L.weekTooMuch}
                 </p>
               )}
               {/* Grid (not flex-wrap): equal columns matching the card count → all cards on one row, same
@@ -409,18 +478,18 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                           differs — in small grey text. Lead with what varies. */}
                       {s.dateLed ? (
                         <>
-                          <p className="text-lg font-semibold">{fmtRange(s.start, s.end, lang)}</p>
+                          <p className="text-lg font-semibold">{fmtRange(s.start, s.end, L.dateLocale)}</p>
                           <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
                             {s.label ? <><span>{s.label}</span><span aria-hidden>·</span></> : null}
-                            <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{s.nights} {nightsWord(s.nights, lang)}</span>
+                            <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{s.nights} {nightsWord(s.nights)}</span>
                           </div>
                         </>
                       ) : (
                         <>
                           <p className="text-lg font-semibold">{s.label}</p>
                           <div className="mt-3 flex items-center gap-4 text-sm text-muted-foreground">
-                            <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtRange(s.start, s.end, lang)}</span>
-                            <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{s.nights} {nightsWord(s.nights, lang)}</span>
+                            <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtRange(s.start, s.end, L.dateLocale)}</span>
+                            <span className="inline-flex items-center gap-1"><Moon className="h-4 w-4" />{s.nights} {nightsWord(s.nights)}</span>
                           </div>
                         </>
                       )}
@@ -428,7 +497,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                           (4,024.5) reads as careless. Rounding up by <1 RON can only
                           ever quote ABOVE what the booking form will charge. */}
                       {s.priceHint ? (
-                        <p className="mt-3 text-sm text-muted-foreground">{t(lang, 'from', 'de la')} <span className="text-lg font-bold text-foreground">{money(s.priceHint, lang)} {m.baseCurrency}</span></p>
+                        <p className="mt-3 text-sm text-muted-foreground">{L.from} <span className="text-lg font-bold text-foreground">{money(s.priceHint, lang)} {m.baseCurrency}</span></p>
                       ) : null}
                       {/* The note carries what the price is FOR ("pentru 3 persoane, curățenia
                           inclusă"). It used to render only on the featured card, so a page with no
@@ -444,7 +513,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                         <Button variant="cta" className="w-full" asChild>
                           {/* Just "Rezervă" — "Rezervă acesta" is a literal translation of "Book this"
                               and reads stilted; Romanian drops the pronoun on a button. */}
-                          <Link href={s.bookUrl} onClick={() => track.trackStayClick(s, i)}>{t(lang, 'Book this', 'Rezervă')}<ArrowRight className="ml-1 h-4 w-4" /></Link>
+                          <Link href={s.bookUrl} onClick={() => track.trackStayClick(s, i)}>{L.bookThis}<ArrowRight className="ml-1 h-4 w-4" /></Link>
                         </Button>
                       </div>
                     </CardContent>
@@ -489,7 +558,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                 <Button asChild variant="outline" size="lg">
                   <Link href={m.galleryUrl} onClick={() => track.trackNavToSite('gallery')}>
                     <Images className="mr-2 h-4 w-4" />
-                    {t(lang, 'See all the photos', 'Vezi toate pozele')}
+                    {L.seeAllPhotos}
                   </Link>
                 </Button>
               </div>
@@ -513,7 +582,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                 <Star key={i} className={`h-6 w-6 ${i < Math.round(m.ratings!.average) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/30'}`} />
               ))}
             </div>
-            <p className="mt-2 text-lg font-semibold">{m.ratings.average.toFixed(1)} <span className="font-normal text-muted-foreground">{t(lang, 'from', 'din')} {m.ratings.count} {t(lang, 'reviews', 'recenzii')}</span></p>
+            <p className="mt-2 text-lg font-semibold">{m.ratings.average.toFixed(1)} <span className="font-normal text-muted-foreground">{L.ratingFrom} {m.ratings.count} {reviewsWord(m.ratings.count)}</span></p>
           </section>
         )}
 
@@ -523,27 +592,25 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
             {/* Name the town, not the terrain. `city` comes from the property, so the Bucharest
                 apartment does not end up inviting people "la munte". */}
             <h2 className="text-2xl font-bold sm:text-3xl">
-              {m.city
-                ? t(lang, `See you in ${m.city}`, `Te așteptăm la ${m.city}`)
-                : t(lang, 'Ready when you are', 'Te așteptăm')}
+              {L.closingTitle}
             </h2>
             {/* "cel mai bun preț", not "cel mai bun preț direct" — the qualifier made it sound like a
                 category of price rather than simply the best one. */}
-            <p className="mx-auto mt-3 max-w-md text-primary-foreground/85">{m.closingSubtitle || t(lang, 'Call us for the best price, or check the dates online.', 'Sună-ne pentru cel mai bun preț, sau vezi datele online.')}</p>
+            <p className="mx-auto mt-3 max-w-md text-primary-foreground/85">{m.closingSubtitle || L.closingDefault}</p>
             {/* AVAILABILITY LEADS, the phone follows — the same order, and for the same measured
                 reason, as the hero above: 17 Aug - 8 Sep the stays button took 67 clicks from 54
                 people against 6 calls from 5. The footer had kept the opposite arrangement. */}
             <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
               {m.showBooking && (
                 <Button size="lg" asChild className="w-full bg-white text-foreground hover:bg-white/90 sm:w-auto">
-                  <Link href={m.checkDatesUrl} onClick={() => track.trackCtaClick('footer')}><MapPin className="mr-2 h-5 w-5" />{t(lang, 'See availability', 'Vezi disponibilitatea')}</Link>
+                  <Link href={m.checkDatesUrl} onClick={() => track.trackCtaClick('footer')}><MapPin className="mr-2 h-5 w-5" />{L.seeAvailability}</Link>
                 </Button>
               )}
               {m.whatsappHref ? (
                 <Button variant="outline" size="lg" asChild
                   className="w-full border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground hover:text-primary sm:w-auto">
                   <a href={m.whatsappHref} target="_blank" rel="noopener noreferrer" onClick={() => track.trackWhatsAppClick('landing_footer')}>
-                    <WhatsAppGlyph className="mr-2 h-5 w-5" />{t(lang, 'Message us on WhatsApp', 'Scrie-ne pe WhatsApp')}
+                    <WhatsAppGlyph className="mr-2 h-5 w-5" />{L.messageWhatsApp}
                   </a>
                 </Button>
               ) : m.phone && <CallButton phone={m.phone} label={m.phone} size="lg" variant="outline" className="w-full border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground hover:text-primary sm:w-auto" />}
@@ -551,6 +618,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
           </div>
         </section>
 
+        {m.siteChrome ? (
         <Footer
           advertisedRateNote={m.hideAdvertisedRate ? undefined : m.advertisedRateNote}
           quickLinks={m.footer.quickLinks}
@@ -561,6 +629,9 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
           isCustomDomain={m.isCustomDomain}
           onNavClick={track.trackNavToSite}
         />
+        ) : (
+          <LiteFooter m={m} onNav={track.trackNavToSite} />
+        )}
       </div>
     </ThemeProvider>
   );

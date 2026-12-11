@@ -1,7 +1,7 @@
 // src/middleware.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { NO_TRACK_COOKIE, NO_TRACK_PARAM, NO_TRACK_HEADER, NO_TRACK_MAX_AGE, isInternalPath } from '@/lib/no-track';
-import { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } from '@/lib/language-constants';
+import { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, LANDING_LANGUAGES } from '@/lib/language-constants';
 import { DOMAIN_TO_PROPERTY_MAP } from '@/lib/domain-map';
 
 export const config = {
@@ -149,9 +149,13 @@ async function routeRequest(request: NextRequest): Promise<NextResponse> {
   // landing - which is how a Romanian visitor arriving from a Romanian ad got <html lang="en"> and,
   // more expensively, an English cookie notice while the root provider waited on a client fetch.
   // The page itself already compensated for the lang attribute; the root layout could not.
+  //
+  // LANDING_LANGUAGES, not SUPPORTED_LANGUAGES: a campaign page can be in a language the rest of the
+  // site doesn't have yet (Russian, for the Moldova campaign). This branch is the only place in
+  // middleware that accepts one, so no /ru route opens anywhere else.
   if (pathname.startsWith('/lp/')) {
     const segments = pathname.split('/').filter(Boolean);
-    const langFromPath = segments.length >= 3 && SUPPORTED_LANGUAGES.includes(segments[2]) ? segments[2] : DEFAULT_LANGUAGE;
+    const langFromPath = segments.length >= 3 && LANDING_LANGUAGES.includes(segments[2]) ? segments[2] : DEFAULT_LANGUAGE;
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set('x-language', langFromPath);
     // The property is NOT in a landing page's path (/lp/{campaign}/{lang}), so unlike the

@@ -18,6 +18,7 @@
  *
  * Pure. No I/O, no framework, no property fetch — callers pass the limits they already hold.
  */
+import { pluralForm, type PluralForms } from '@/lib/plural';
 
 export interface Party {
   adults: number;
@@ -116,16 +117,27 @@ export function clampParty(party: Party, limits: OccupancyLimits): Party {
 // Describing a party
 // ============================================================================
 
-export type Language = 'ro' | 'en';
+export type Language = 'ro' | 'en' | 'ru';
 
 /**
- * Narrow a loose language string to the two this module renders.
+ * Narrow a loose language string to the ones this module renders.
  *
  * Call sites carry `lang` as a plain `string` (the landing renderer, the email service, the booking
  * UI). Doing the ternary at each of them invites one of them to drift; doing it here fixes the
- * fallback in one place: anything that is not Romanian renders as English.
+ * fallback in one place: anything that is not Romanian or Russian renders as English. Russian is
+ * only reachable from a landing page today: bookings (and so emails) store live languages only.
  */
-export const asLanguage = (lang: string | null | undefined): Language => (lang === 'ro' ? 'ro' : 'en');
+export const asLanguage = (lang: string | null | undefined): Language =>
+  (lang === 'ro' || lang === 'ru' ? lang : 'en');
+
+// Russian words for a count, by plural category (see lib/plural). After a bare number the noun
+// follows the number ("1 взрослый", "5 взрослых"); after "до" (up to) it is genitive ("до 1 гостя",
+// "до 5 гостей"), so the two need different sets.
+const RU_ADULTS: PluralForms = { one: 'взрослый', other: 'взрослых' };
+const RU_CHILDREN: PluralForms = { one: 'ребёнок', few: 'ребёнка', other: 'детей' };
+const RU_UP_TO_GUESTS: PluralForms = { one: 'гостя', other: 'гостей' };
+const RU_UP_TO_ADULTS: PluralForms = { one: 'взрослого', other: 'взрослых' };
+const ru = (forms: PluralForms, n: number) => `${n} ${pluralForm(forms, n, 'ru-RU')}`;
 
 /**
  * "3 adulti, 1 copil" — moved verbatim from `housekeepingService` so email, admin and the booking UI
@@ -144,6 +156,12 @@ export function formatGuestCount(
   language: Language,
   opts: { diacritics?: boolean } = {}
 ): string {
+  if (language === 'ru') {
+    const parts = [ru(RU_ADULTS, adults)];
+    if (children > 0) parts.push(ru(RU_CHILDREN, children));
+    return parts.join(', ');
+  }
+
   if (language === 'ro') {
     const parts: string[] = [];
     if (adults === 1) {
@@ -186,6 +204,15 @@ export function capacityParts(
   language: Language
 ): { primary: string; qualifier: string | null } | null {
   const { maxGuests, maxAdults } = limits;
+
+  if (language === 'ru') {
+    if (maxGuests) {
+      const binds = maxAdults != null && maxAdults < maxGuests;
+      return { primary: `до ${ru(RU_UP_TO_GUESTS, maxGuests)}`, qualifier: binds ? `(макс. ${ru(RU_ADULTS, maxAdults!)})` : null };
+    }
+    return maxAdults != null ? { primary: `до ${ru(RU_UP_TO_ADULTS, maxAdults)}`, qualifier: null } : null;
+  }
+
   const ro = language === 'ro';
 
   if (maxGuests) {

@@ -75,7 +75,7 @@ import React, {
   useRef
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } from '@/lib/language-constants';
+import { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, LANDING_LANGUAGES } from '@/lib/language-constants';
 import { loggers } from '@/lib/logger';
 import { 
   detectLanguage, 
@@ -196,8 +196,12 @@ export function LanguageProvider({
       const detectionStartTime = performance.now();
       
       try {
-        // If initialLanguage is provided from server-side detection, use it
-        if (initialLanguage && SUPPORTED_LANGUAGES.includes(initialLanguage)) {
+        // If initialLanguage is provided from server-side detection, use it.
+        //
+        // LANDING_LANGUAGES, not SUPPORTED_LANGUAGES: the server only ever passes a landing-only
+        // language (Russian) on a campaign landing page, and rejecting it here sent the provider into
+        // browser detection, which settled on English and re-stamped <html lang="en"> over the page.
+        if (initialLanguage && LANDING_LANGUAGES.includes(initialLanguage)) {
           logger.info('🎯 Using server-provided initial language (FIXED)', {
             initialLanguage,
             pathname,
@@ -207,7 +211,21 @@ export function LanguageProvider({
           });
 
           setCurrentLang(initialLanguage);
-          await loadTranslationsForLanguage(initialLanguage, true); // Initial load
+          // The server already sent this language's dictionary. Fetching /locales/{lang}.json again
+          // only re-set the same content for en/ro, and for a landing-only language, whose file is
+          // partial and which the server completes from its fallback, the fetched file would REPLACE
+          // the completed dictionary and show raw keys. Stored per language so a provider whose
+          // language prop changes picks up the new dictionary rather than keeping the old one.
+          const serverDictionary = initialTranslations && Object.keys(initialTranslations).length > 0
+            ? (initialTranslations as Record<string, any>)
+            : null;
+          if (serverDictionary) {
+            setAllTranslations(prev => ({ ...prev, [initialLanguage]: serverDictionary }));
+            setTranslations(serverDictionary);
+            setIsLoading(false);
+          } else {
+            await loadTranslationsForLanguage(initialLanguage, true); // Initial load
+          }
           
           performanceMetricsRef.current.detectionTime = performance.now() - detectionStartTime;
           return;

@@ -3,6 +3,8 @@
  * One doc per campaign in Firestore `landingPages/{slug}`, Admin-SDK-only writes; the /lp route reads it
  * server-side. `Ml` text is multilingual and resolved server-side to a plain string for the target language.
  */
+import type { PluralForms } from '@/lib/plural';
+
 export type Ml = string | { en?: string; ro?: string };
 
 /** A concrete, bookable example stay shown as a card (P1 manual; P2 from the reasoner). */
@@ -119,7 +121,48 @@ export interface LandingConfig {
    * Romanian one.
    */
   currency?: string | null;
+  /**
+   * The site language the page links into (booking page, legal pages) when the page's own language
+   * isn't live on the site. The Russian Moldova page sets 'ro': Moldovan visitors read Romanian far
+   * more often than English, and the booking page has no Russian. Ignored when the page language is
+   * live; defaults to English.
+   */
+  siteLanguage?: string | null;
   createdBy?: string;
+}
+
+/** The landing page's fixed labels, resolved on the server in the page language (lib/landing/labels). */
+export interface LandingLabels {
+  /** Locale for dates and plural rules (from the language registry). */
+  dateLocale: string;
+  reviews: PluralForms;
+  nights: PluralForms;
+  wholeChalet: string;
+  from: string;
+  perNight: string;
+  availableDates: string;
+  checkDates: string;
+  messageWhatsApp: string;
+  callUs: string;
+  otherDates: string;
+  staysTitle: string;
+  staysSubtitle: string;
+  bestValue: string;
+  bookThis: string;
+  weekTooMuch: string;
+  seeAllPhotos: string;
+  ratingFrom: string;
+  closingTitle: string;
+  closingDefault: string;
+  seeAvailability: string;
+  // The small header and footer used when the page language isn't live on the site
+  contact: string;
+  rights: string;
+  privacyPolicy: string;
+  terms: string;
+  cookieSettings: string;
+  /** "(in Romanian)": the legal pages open in the site language, not the page's. */
+  legalLanguageNote: string;
 }
 
 /** A resolved image, ready for <SafeImage>. */
@@ -190,4 +233,14 @@ export interface LandingModel {
   whatsappHref: string | null;
   showBooking: boolean;
   checkDatesUrl: string;      // the primary booking deep-link (period window or open)
+  labels: LandingLabels;
+  /**
+   * True when the page language is live on the site, so the site's own header and footer fit. When
+   * it isn't (Russian), they don't: they build /{lang}/... links that 404, send "check availability"
+   * to the English booking page, carry en/ro menu labels, and offer a language menu that turns the
+   * page into a mix. The page then gets a small header and footer of its own.
+   */
+  siteChrome: boolean;
+  /** Privacy and terms pages, in the site language the page links into. */
+  legalLinks: { privacy: string; terms: string };
 }

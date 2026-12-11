@@ -1,7 +1,8 @@
 #!/usr/bin/env npx tsx
 /**
  * seed-craciun-stil-vechi-landing - the landing page for the Moldova Google Search campaign
- * (24611875813): Orthodox Christmas on the old calendar, 7-10 January 2027, Romanian version.
+ * (24611875813): Orthodox Christmas on the old calendar, 7-10 January 2027, in Romanian (/ro) and
+ * Russian (/ru), both written from one run so a re-run after repricing updates both.
  *
  * WHY A PAGE OF ITS OWN. The campaign's ads sent everyone to the booking page, which on a phone opens
  * on "Finalizează rezervarea" and asks for a name before showing a single photo. These visitors come
@@ -64,29 +65,41 @@ function buildDoc(eur: Record<number, number>) {
     status: 'published',
     currency: 'EUR',
     hideAdvertisedRate: true,
+    // The Russian page (/ru) links into the Romanian site: the booking page has no Russian, and
+    // Moldovan visitors read Romanian far more often than English.
+    siteLanguage: 'ro',
     period: {
       kind: 'window',
       start: CHECK_IN,
       end: CHECK_OUT,
-      label: { ro: 'Crăciunul pe stil vechi · 7-10 ianuarie' },
+      label: { ro: 'Crăciunul pe stil vechi · 7-10 ianuarie', ru: 'Рождество · 7-10 января' },
     },
     hero: {
       // Sunny winter facade, 4:3: fills the phone's 4:3 hero band without cropping.
       imagePath: img('45b0a76b-bdb7-478a-a42d-574e7c034f6f.webp'),
-      headline: { ro: 'Crăciunul pe stil vechi, la munte' },
-      subcopy: { ro: 'Joi 7 - duminică 10 ianuarie, în Valea Prahovei. Toată cabana e doar a voastră: trei dormitoare, living cu șemineu, iar Sinaia e la 30 de minute.' },
+      headline: { ro: 'Crăciunul pe stil vechi, la munte', ru: 'Рождество в горах' },
+      subcopy: {
+        ro: 'Joi 7 - duminică 10 ianuarie, în Valea Prahovei. Toată cabana e doar a voastră: trei dormitoare, living cu șemineu, iar Sinaia e la 30 de minute.',
+        ru: 'С четверга, 7 января, по воскресенье, 10 января, в долине Праховы в Румынии. Весь дом в вашем распоряжении: три спальни и гостиная с камином. До Синаи 30 минут.',
+      },
     },
-    offer: { text: { ro: `7-10 ianuarie · 3 nopți · de la ${eur[3]} € pentru toată cabana, toate taxele incluse` } },
+    offer: { text: {
+      ro: `7-10 ianuarie · 3 nopți · de la ${eur[3]} € pentru toată cabana, toate taxele incluse`,
+      ru: `7-10 января · 3 ночи · от ${eur[3]} € за весь дом, все налоги включены`,
+    } },
     staysHeading: {
-      title: { ro: 'Datele de Crăciun pe stil vechi' },
+      title: { ro: 'Datele de Crăciun pe stil vechi', ru: 'Даты на Рождество' },
       // 7 and 8 January are public holidays in Moldova, so Thursday to Sunday is four days off.
-      subtitle: { ro: 'Joi și vineri sunt libere: patru zile, trei nopți la munte.' },
+      subtitle: { ro: 'Joi și vineri sunt libere: patru zile, trei nopți la munte.', ru: 'Четверг и пятница выходные: четыре дня и три ночи в горах.' },
     },
     exampleStays: [
       {
         start: CHECK_IN, end: CHECK_OUT, nights: 3, guests: 3, priceHint: null,
-        label: { ro: 'Toată cabana, de joi până duminică' },
-        note: { ro: `${eur[3]} € pentru 2-3 persoane · ${eur[4]} € pentru 4 · ${eur[5]} € pentru 5 · ${eur[6]} € pentru 6 · ${eur[7]} € pentru 7. Toate taxele incluse.` },
+        label: { ro: 'Toată cabana, de joi până duminică', ru: 'Весь дом, с четверга по воскресенье' },
+        note: {
+          ro: `${eur[3]} € pentru 2-3 persoane · ${eur[4]} € pentru 4 · ${eur[5]} € pentru 5 · ${eur[6]} € pentru 6 · ${eur[7]} € pentru 7. Toate taxele incluse.`,
+          ru: `${eur[3]} € для 2-3 гостей · ${eur[4]} € для 4 · ${eur[5]} € для 5 · ${eur[6]} € для 6 · ${eur[7]} € для 7. Все налоги включены.`,
+        },
         occasion: 'Crăciunul pe stil vechi',
       },
     ],
@@ -102,18 +115,32 @@ function buildDoc(eur: Record<number, number>) {
     ],
     galleryUrl: '/ro/gallery',
     story: {
-      title: { ro: 'Un Crăciun liniștit, doar cu ai voștri' },
+      title: { ro: 'Un Crăciun liniștit, doar cu ai voștri', ru: 'Тихое Рождество в кругу семьи' },
       body: { ro: [
         'Cabana e doar a voastră: trei dormitoare, două băi, o bucătărie cu de toate și un living mare cu șemineu, unde se strânge toată lumea seara. Pentru serile lungi sunt jocuri de societate și cărți.',
         'Comarnic e în Valea Prahovei, pe DN1, între Ploiești și Sinaia. Până la Sinaia, cu Castelul Peleș și pârtiile de schi, faceți cam 30 de minute cu mașina.',
         'Check-in joi de la ora 15:00, check-out duminică până la ora 11:00. Puteți plăti online cu cardul sau stabilim pe WhatsApp un avans de 50% prin transfer bancar.',
+      ].join('\n\n'),
+      // Written for Russian speakers in Moldova from an English draft, not translated line by line
+      // from the Romanian. Russian place names: Комарник, Плоешти, Синая, замок Пелеш.
+      ru: [
+        'Дом только ваш: три спальни, две ванные комнаты, полностью оборудованная кухня и большая гостиная с камином, где вечером собираются все вместе. Для долгих вечеров есть настольные игры и книги.',
+        'Комарник находится в долине Праховы, на главной дороге между Плоешти и Синаей. До Синаи с замком Пелеш и горнолыжными трассами около 30 минут на машине.',
+        'Заезд в четверг с 15:00, выезд в воскресенье до 11:00. Оплатить можно онлайн банковской картой или договориться в WhatsApp о предоплате 50% банковским переводом.',
       ].join('\n\n') },
     },
-    closing: { subtitle: { ro: 'Scrie-ne pe WhatsApp sau rezervă online. Prețurile sunt în euro, cu toate taxele incluse.' } },
+    closing: { subtitle: {
+      ro: 'Scrie-ne pe WhatsApp sau rezervă online. Prețurile sunt în euro, cu toate taxele incluse.',
+      // The owner answers Russian messages himself (11 Dec), so the page says Russian is welcome.
+      ru: 'Напишите нам в WhatsApp, можно по-русски, или забронируйте онлайн (страница бронирования на румынском языке). Цены в евро, все налоги включены.',
+    } },
     cta: {
       showBooking: true,
       whatsapp: true,
-      whatsappText: { ro: 'Bună ziua! Sunt interesat de cabana din Comarnic pentru 7-10 ianuarie.' },
+      whatsappText: {
+        ro: 'Bună ziua! Sunt interesat de cabana din Comarnic pentru 7-10 ianuarie.',
+        ru: 'Здравствуйте! Меня интересует дом в Комарнике на 7-10 января.',
+      },
     },
     createdBy: 'seed-script',
   };
@@ -142,8 +169,11 @@ function buildDoc(eur: Record<number, number>) {
   console.log(`     hero  : ${DOC.hero.headline.ro}`);
   console.log(`     offer : ${DOC.offer.text.ro}`);
   console.log(`     note  : ${DOC.exampleStays[0].note.ro}`);
+  console.log(`     ru hero : ${DOC.hero.headline.ru}`);
+  console.log(`     ru offer: ${DOC.offer.text.ru}`);
+  console.log(`     ru note : ${DOC.exampleStays[0].note.ru}`);
 
   if (!apply) { console.log('\nDry run. Re-run with --apply to write.'); return; }
   await ref.set({ ...DOC, slug: SLUG, createdAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: false });
-  console.log(`\nWritten. ${BASE}/lp/${SLUG}/ro`);
+  console.log(`\nWritten. ${BASE}/lp/${SLUG}/ro and ${BASE}/lp/${SLUG}/ru`);
 })().catch((e) => { console.error(e); process.exit(1); });

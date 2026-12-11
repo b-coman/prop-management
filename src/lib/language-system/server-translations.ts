@@ -11,12 +11,48 @@
  */
 import en from '../../../public/locales/en.json';
 import ro from '../../../public/locales/ro.json';
-import { DEFAULT_LANGUAGE } from '@/lib/language-constants';
+import ru from '../../../public/locales/ru.json';
+import { DEFAULT_LANGUAGE, getLanguageInfo, isLiveLanguage } from '@/lib/language-constants';
 
-const DICTIONARIES: Record<string, Record<string, unknown>> = {
-  en: en as Record<string, unknown>,
-  ro: ro as Record<string, unknown>,
+type Dictionary = Record<string, unknown>;
+
+const FILES: Record<string, Dictionary> = {
+  en: en as Dictionary,
+  ro: ro as Dictionary,
+  ru: ru as Dictionary,
 };
+
+/** `over` on top of `base`, key by key. An empty string in `over` counts as not translated yet. */
+function fillFrom(base: Dictionary, over: Dictionary): Dictionary {
+  const out: Dictionary = { ...base };
+  for (const [key, value] of Object.entries(over)) {
+    const under = base[key];
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      out[key] = fillFrom(under && typeof under === 'object' ? (under as Dictionary) : {}, value as Dictionary);
+    } else if (value !== '' && value != null) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+/**
+ * A live language's file is served as it is: it must be complete, and the en/ro objects are the very
+ * same ones this module served before the registry existed. A language that isn't live yet (Russian,
+ * on landing pages only) has a partial file, so its gaps are filled from its registry fallback. A
+ * gap then shows English, never a raw key like "landing.checkDates", and the landing page test fails
+ * on any word left in English.
+ */
+function dictionaryFor(code: string): Dictionary {
+  const file = FILES[code] ?? {};
+  if (isLiveLanguage(code)) return file;
+  const fallback = getLanguageInfo(code)?.fallback;
+  return fallback && fallback !== code ? fillFrom(dictionaryFor(fallback), file) : file;
+}
+
+const DICTIONARIES: Record<string, Dictionary> = Object.fromEntries(
+  Object.keys(FILES).map((code) => [code, dictionaryFor(code)]),
+);
 
 /** The UI dictionary for `language`, falling back to the default language for anything unknown. */
 export function getServerTranslations(language: string | undefined): Record<string, unknown> {

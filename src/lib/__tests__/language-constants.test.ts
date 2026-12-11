@@ -34,6 +34,12 @@ describe('language registry', () => {
     }
   });
 
+  it('keeps the date locales landing pages always printed in', () => {
+    // fmtRange used ro-RO for Romanian and en-GB for everything else before the registry.
+    expect(getLanguageInfo('en')?.dateLocale).toBe('en-GB');
+    expect(getLanguageInfo('ro')?.dateLocale).toBe('ro-RO');
+  });
+
   it('has no duplicate codes', () => {
     expect(new Set(LANGUAGES.map((l) => l.code)).size).toBe(LANGUAGES.length);
   });

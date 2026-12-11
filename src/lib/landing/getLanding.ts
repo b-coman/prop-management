@@ -8,7 +8,8 @@ import { cache } from 'react';
 import { getAdminDb } from '@/lib/firebaseAdminSafe';
 import { getPropertyBySlug } from '@/lib/property-utils';
 import { serverTranslateContent } from '@/lib/server-language-utils';
-import { DEFAULT_LANGUAGE } from '@/lib/language-constants';
+import { DEFAULT_LANGUAGE, isLiveLanguage } from '@/lib/language-constants';
+import { buildLandingLabels } from './labels';
 import type { LandingConfig, LandingModel, LandingImage, Ml } from '@/lib/landing/contracts';
 import { findOpenWeekends } from '@/lib/landing/openWeekends';
 import { waLink } from '@/lib/whatsapp/link';
@@ -90,9 +91,22 @@ export async function buildLandingModel(
     ? waLink(property.contactPhone, tr(config.cta.whatsappText))
     : null;
 
+  // The site language links point into. The page's own language when the site has it; otherwise
+  // the page's `siteLanguage` (the booking page has no Russian, so the Russian page books in
+  // Romanian), else English. For an en/ro page this is the page language, exactly as before.
+  const siteChrome = isLiveLanguage(lang);
+  const linkLang = siteChrome
+    ? lang
+    : (config.siteLanguage && isLiveLanguage(config.siteLanguage) ? config.siteLanguage : DEFAULT_LANGUAGE);
+
   // booking deep-links
-  const langSeg = lang && lang !== DEFAULT_LANGUAGE ? `/${lang}` : `/${lang || DEFAULT_LANGUAGE}`;
+  const langSeg = `/${linkLang}`;
   const bookBase = `/booking/check/${config.propertyId}${langSeg}`;
+  /** A page of the property's site in `linkLang`, built the way the site footer builds its links. */
+  const sitePath = (page: string) => {
+    const prefix = linkLang !== DEFAULT_LANGUAGE ? `/${linkLang}` : '';
+    return isCustomDomain ? `${prefix}${page}` : `/properties/${config.propertyId}${prefix}${page}`;
+  };
   const withDates = (ci?: string | null, co?: string | null, guests?: number | null) => {
     const p = new URLSearchParams();
     if (ci) p.set('checkIn', ci);
@@ -198,5 +212,8 @@ export async function buildLandingModel(
     offer: config.offer ? tr(config.offer.text) : null,
     phone, whatsappHref, showBooking: config.cta?.showBooking !== false,
     checkDatesUrl,
+    labels: buildLandingLabels(lang, { city: (property as any).location?.city ?? null, linkLanguage: linkLang }),
+    siteChrome,
+    legalLinks: { privacy: sitePath('/privacy-policy'), terms: sitePath('/terms-of-service') },
   };
 }

@@ -641,5 +641,40 @@
     "moreDates": "Alte date",
     "weekend": "Weekend",
     "from": "de la"
+  },
+  "landing": {
+    "reviews": {
+      "one": "recenzie",
+      "few": "recenzii",
+      "other": "recenzii"
+    },
+    "nights": {
+      "one": "noapte",
+      "few": "nopți",
+      "other": "nopți"
+    },
+    "wholeChalet": "Toată casa,",
+    "from": "de la",
+    "perNight": " / noapte",
+    "availableDates": "Date libere",
+    "checkDates": "Vezi datele",
+    "messageWhatsApp": "Scrie-ne pe WhatsApp",
+    "callUs": "Sună-ne",
+    "otherDates": "Caut alte date",
+    "staysTitle": "Sejururi potrivite pentru această perioadă",
+    "staysSubtitle": "Date reale, gata de rezervare.",
+    "bestValue": "Cea mai bună ofertă",
+    "bookThis": "Rezervă",
+    "weekTooMuch": "Sau, dacă o săptămână întreagă e prea mult",
+    "seeAllPhotos": "Vezi toate pozele",
+    "ratingFrom": "din",
+    "seeYouIn": "Te așteptăm la {{city}}",
+    "readyWhenYouAre": "Te așteptăm",
+    "closingDefault": "Sună-ne pentru cel mai bun preț, sau vezi datele online.",
+    "seeAvailability": "Vezi disponibilitatea",
+    "legalIn": {
+      "en": "în engleză",
+      "ro": "în română"
+    }
   }
 }

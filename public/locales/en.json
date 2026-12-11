@@ -641,5 +641,38 @@
     "moreDates": "Other dates",
     "weekend": "Weekend",
     "from": "from"
+  },
+  "landing": {
+    "reviews": {
+      "one": "review",
+      "other": "reviews"
+    },
+    "nights": {
+      "one": "night",
+      "other": "nights"
+    },
+    "wholeChalet": "Whole chalet,",
+    "from": "from",
+    "perNight": " / night",
+    "availableDates": "Available dates",
+    "checkDates": "Check dates",
+    "messageWhatsApp": "Message us on WhatsApp",
+    "callUs": "Call us",
+    "otherDates": "Looking for other dates?",
+    "staysTitle": "Stays that fit this window",
+    "staysSubtitle": "Real dates, ready to book.",
+    "bestValue": "Best value",
+    "bookThis": "Book this",
+    "weekTooMuch": "Or, if a full week is too much",
+    "seeAllPhotos": "See all the photos",
+    "ratingFrom": "from",
+    "seeYouIn": "See you in {{city}}",
+    "readyWhenYouAre": "Ready when you are",
+    "closingDefault": "Call us for the best price, or check the dates online.",
+    "seeAvailability": "See availability",
+    "legalIn": {
+      "en": "in English",
+      "ro": "in Romanian"
+    }
   }
 }

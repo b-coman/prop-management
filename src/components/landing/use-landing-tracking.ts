@@ -128,7 +128,7 @@ export function useLandingTracking(base: LandingEventBase, product?: LandingProd
      * The WhatsApp button (pages with `cta.whatsapp`). Same event and parameters as the booking
      * page's talk controls, so one report counts both, plus Meta's `Contact`.
      */
-    trackWhatsAppClick: (position: 'landing_hero' | 'landing_footer') => {
+    trackWhatsAppClick: (position: 'landing_hero' | 'landing_footer' | 'landing_header') => {
       emit('talk_click', base, { talk_channel: 'whatsapp', talk_position: position });
       trackMetaContact('whatsapp');
     },
