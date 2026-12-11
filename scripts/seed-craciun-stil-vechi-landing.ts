@@ -25,6 +25,7 @@
  * Usage:
  *   npx tsx scripts/seed-craciun-stil-vechi-landing.ts           # dry run, prints live quotes
  *   npx tsx scripts/seed-craciun-stil-vechi-landing.ts --apply
+ *   (refuses if the page was edited in admin since; add --force to overwrite those edits)
  */
 import * as dotenv from 'dotenv';
 import * as path from 'path';
@@ -33,6 +34,7 @@ import * as admin from 'firebase-admin';
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 
 const apply = process.argv.includes('--apply');
+const force = process.argv.includes('--force');
 const sa = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_PATH;
 if (!sa) { console.error('FIREBASE_ADMIN_SERVICE_ACCOUNT_PATH not set'); process.exit(1); }
 admin.initializeApp({ credential: admin.credential.cert(path.resolve(sa)) });
@@ -174,7 +176,17 @@ function buildDoc(eur: Record<number, number>) {
   console.log(`     ru offer: ${DOC.offer.text.ru}`);
   console.log(`     ru note : ${DOC.exampleStays[0].note.ru}`);
 
+  // The seed replaces the whole document. The admin landing editor stamps `updatedAt` on every save,
+  // so its presence means someone edited the page there, and a re-run would silently undo it.
+  const editedInAdmin = existing.exists && existing.data()?.updatedAt != null;
+  if (editedInAdmin) {
+    console.warn(`\n  WARNING: this page was edited in admin (updatedAt set). Writing replaces those edits.`);
+  }
   if (!apply) { console.log('\nDry run. Re-run with --apply to write.'); return; }
+  if (editedInAdmin && !force) {
+    console.error('  Not written. Copy the admin edits into this script first, or re-run with --apply --force.');
+    process.exit(1);
+  }
   await ref.set({ ...DOC, slug: SLUG, createdAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: false });
   console.log(`\nWritten. ${BASE}/lp/${SLUG}/ro and ${BASE}/lp/${SLUG}/ru`);
 })().catch((e) => { console.error(e); process.exit(1); });

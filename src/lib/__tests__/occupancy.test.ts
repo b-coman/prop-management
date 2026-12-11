@@ -131,12 +131,38 @@ describe('capacityParts', () => {
 });
 
 describe('asLanguage', () => {
-  it('keeps Romanian and treats everything else as English', () => {
+  it('keeps Romanian and Russian and treats everything else as English', () => {
     expect(asLanguage('ro')).toBe('ro');
+    expect(asLanguage('ru')).toBe('ru');
     expect(asLanguage('en')).toBe('en');
     expect(asLanguage('de')).toBe('en');
+    expect(asLanguage('uk')).toBe('en');
     expect(asLanguage(undefined)).toBe('en');
     expect(asLanguage(null)).toBe('en');
+  });
+});
+
+describe('Russian (landing pages only)', () => {
+  // After a bare number the noun follows the number; after "до" (up to) it is genitive.
+  it('counts a party: 1 взрослый, 2-4 and 5+ взрослых, 1 ребёнок, 2 ребёнка, 5 детей', () => {
+    expect(formatGuestCount(1, 0, 'ru')).toBe('1 взрослый');
+    expect(formatGuestCount(2, 1, 'ru')).toBe('2 взрослых, 1 ребёнок');
+    expect(formatGuestCount(5, 2, 'ru')).toBe('5 взрослых, 2 ребёнка');
+    expect(formatGuestCount(21, 5, 'ru')).toBe('21 взрослый, 5 детей');
+    expect(formatGuestCount(3, 22, 'ru')).toBe('3 взрослых, 22 ребёнка');
+  });
+
+  it('states capacity in the genitive after "до"', () => {
+    expect(capacityParts(CHALET, 'ru')).toEqual({ primary: 'до 7 гостей', qualifier: '(макс. 5 взрослых)' });
+    expect(capacityParts({ maxGuests: 21 }, 'ru')).toEqual({ primary: 'до 21 гостя', qualifier: null });
+    expect(capacityParts({ maxGuests: 3 }, 'ru')).toEqual({ primary: 'до 3 гостей', qualifier: null });
+    expect(capacityParts({ maxGuests: 0, maxAdults: 1 }, 'ru')).toEqual({ primary: 'до 1 взрослого', qualifier: null });
+  });
+
+  it('leaves English and Romanian exactly as they were', () => {
+    expect(capacityParts(CHALET, 'ro')).toEqual({ primary: 'până la 7 persoane', qualifier: '(max. 5 adulți)' });
+    expect(formatGuestCount(2, 1, 'en')).toBe('2 adults, 1 child');
+    expect(formatGuestCount(2, 1, 'ro')).toBe('2 adulti, 1 copil');
   });
 });
 

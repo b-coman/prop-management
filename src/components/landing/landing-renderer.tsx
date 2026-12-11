@@ -7,7 +7,7 @@
  * side; the reused Header/Footer still use LanguageProvider (supplied by the route).
  */
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, type ComponentType, type ReactNode } from 'react';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { getThemeById } from '@/lib/themes/theme-definitions';
@@ -73,6 +73,13 @@ function ThemeAndCurrencyEffects({ baseCurrency }: { baseCurrency?: string }) {
   return null;
 }
 
+type SiteLinkProps = { href: string; onClick?: () => void; className?: string; children?: ReactNode };
+
+/** A plain anchor taking Link's props: a full page load (see `SiteLink` in the renderer). */
+function PlainLink({ href, ...rest }: SiteLinkProps) {
+  return <a href={href} {...rest} />;
+}
+
 /**
  * The header for a page whose language the site doesn't have (see `siteChrome` in contracts): the
  * property's name and the WhatsApp button, nothing that leads into an en/ro page or offers a
@@ -117,14 +124,14 @@ function LiteFooter({ m, onNav }: { m: LandingModel; onNav: (destination: string
         )}
         <p className="text-xs">© {new Date().getFullYear()} {m.propertyName}. {L.rights}</p>
         <p className="text-xs">
-          <Link href={m.legalLinks.privacy} className="underline hover:text-foreground" onClick={() => onNav('/privacy-policy')}>
+          <a href={m.legalLinks.privacy} className="underline hover:text-foreground" onClick={() => onNav('/privacy-policy')}>
             {L.privacyPolicy}
-          </Link>
+          </a>
           {L.legalLanguageNote ? ` (${L.legalLanguageNote})` : null}
           {' · '}
-          <Link href={m.legalLinks.terms} className="underline hover:text-foreground" onClick={() => onNav('/terms-of-service')}>
+          <a href={m.legalLinks.terms} className="underline hover:text-foreground" onClick={() => onNav('/terms-of-service')}>
             {L.terms}
-          </Link>
+          </a>
           {L.legalLanguageNote ? ` (${L.legalLanguageNote})` : null}
           {' · '}
           <button type="button" className="underline hover:text-foreground" onClick={() => window.dispatchEvent(new Event('open-cookie-settings'))}>
@@ -164,6 +171,11 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
     ? avg.toFixed(1)
     : avg.toLocaleString(L.dateLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const range = (start: string, end: string) => fmtRange(start, end, L.dateLocale, keepEnRoFormat);
+  // Links into the site (booking page, gallery). On an en/ro page, Next's client navigation, as
+  // always. On a page in a language the site doesn't have, a full page load: client navigation keeps
+  // the root layout, so the Romanian booking or gallery page would go on saying <html lang="ru">.
+  // Both are module-level components, so the chosen one keeps its identity across renders.
+  const SiteLink = (m.siteChrome ? Link : PlainLink) as ComponentType<SiteLinkProps>;
 
   // The root layout's <ThemeProvider> (default 'airbnb') sets :root --primary inline; the shared Header's
   // applyThemeToHeader reads --primary FROM :root, so it would paint the header airbnb-red at the top.
@@ -351,7 +363,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                       onClick={() => track.trackCtaClick('hero')}
                     ><CalendarDays className="mr-2 h-5 w-5" />{L.availableDates}</a>
                   ) : (
-                    <Link href={m.checkDatesUrl} onClick={() => track.trackCtaClick('hero')}><CalendarDays className="mr-2 h-5 w-5" />{L.checkDates}</Link>
+                    <SiteLink href={m.checkDatesUrl} onClick={() => track.trackCtaClick('hero')}><CalendarDays className="mr-2 h-5 w-5" />{L.checkDates}</SiteLink>
                   )}
                 </Button>
               )}
@@ -370,11 +382,11 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                 the loudest thing on screen, or it sends people away from the four stays being sold. */}
             {m.showBooking && hasStays && (
               <div className="mt-4 text-center">
-                <Link
+                <SiteLink
                   href={m.checkDatesUrl}
                   onClick={() => track.trackCtaClick('hero_other_dates')}
                   className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground sm:text-white/80 sm:drop-shadow sm:hover:text-white"
-                >{L.otherDates}</Link>
+                >{L.otherDates}</SiteLink>
               </div>
             )}
           </div>
@@ -433,10 +445,10 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                           return (
                             <Button key={i} variant="outline" size="lg" asChild
                               className="h-auto flex-col gap-0.5 border-primary/30 bg-background py-3 hover:border-primary hover:bg-primary/5">
-                              <Link href={s.bookUrl} onClick={() => track.trackStayClick(s, i)}>
+                              <SiteLink href={s.bookUrl} onClick={() => track.trackStayClick(s, i)}>
                                 <span className="text-base font-semibold">{range(s.start, s.end)}</span>
                                 {extra && <span className="text-xs font-normal text-muted-foreground">{extra}</span>}
-                              </Link>
+                              </SiteLink>
                             </Button>
                           );
                         })}
@@ -475,9 +487,9 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                         </p>
                       ) : null}
                       <Button variant="cta" size="lg" asChild>
-                        <Link href={featuredStay.bookUrl} onClick={() => track.trackStayClick(featuredStay, 0)}>
+                        <SiteLink href={featuredStay.bookUrl} onClick={() => track.trackStayClick(featuredStay, 0)}>
                           {L.bookThis}<ArrowRight className="ml-1 h-4 w-4" />
-                        </Link>
+                        </SiteLink>
                       </Button>
                     </div>
                   </CardContent>
@@ -534,7 +546,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                         <Button variant="cta" className="w-full" asChild>
                           {/* Just "Rezervă" — "Rezervă acesta" is a literal translation of "Book this"
                               and reads stilted; Romanian drops the pronoun on a button. */}
-                          <Link href={s.bookUrl} onClick={() => track.trackStayClick(s, i)}>{L.bookThis}<ArrowRight className="ml-1 h-4 w-4" /></Link>
+                          <SiteLink href={s.bookUrl} onClick={() => track.trackStayClick(s, i)}>{L.bookThis}<ArrowRight className="ml-1 h-4 w-4" /></SiteLink>
                         </Button>
                       </div>
                     </CardContent>
@@ -577,10 +589,10 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
             {m.galleryUrl && (
               <div className="mt-5 text-center">
                 <Button asChild variant="outline" size="lg">
-                  <Link href={m.galleryUrl} onClick={() => track.trackNavToSite('gallery')}>
+                  <SiteLink href={m.galleryUrl} onClick={() => track.trackNavToSite('gallery')}>
                     <Images className="mr-2 h-4 w-4" />
                     {L.seeAllPhotos}
-                  </Link>
+                  </SiteLink>
                 </Button>
               </div>
             )}
@@ -624,7 +636,7 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
             <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
               {m.showBooking && (
                 <Button size="lg" asChild className="w-full bg-white text-foreground hover:bg-white/90 sm:w-auto">
-                  <Link href={m.checkDatesUrl} onClick={() => track.trackCtaClick('footer')}><MapPin className="mr-2 h-5 w-5" />{L.seeAvailability}</Link>
+                  <SiteLink href={m.checkDatesUrl} onClick={() => track.trackCtaClick('footer')}><MapPin className="mr-2 h-5 w-5" />{L.seeAvailability}</SiteLink>
                 </Button>
               )}
               {m.whatsappHref ? (

@@ -110,7 +110,7 @@ describe('dictionaries', () => {
   type Dict = Record<string, unknown>;
   const flat = (o: Dict, p = ''): Array<[string, string]> =>
     Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flat(v as Dict, `${p}${k}.`) : [[`${p}${k}`, String(v)]]));
-  const placeholders = (s: string) => (s.match(/{{\w+}}/g) ?? []).sort();
+  const placeholders = (s: string): string[] => [...(s.match(/{{\w+}}/g) ?? [])].sort();
   const enFlat = new Map(flat(en as Dict));
 
   it('ro, a live language, has every English key, non-empty, with the same placeholders', () => {
@@ -137,6 +137,14 @@ describe('dictionaries', () => {
         expect({ key, ph, inEnglish: placeholders(enFlat.get(key) ?? '').includes(ph) }).toEqual({ key, ph, inEnglish: true });
       }
     }
+  });
+
+  it('ru has every cookie notice key and every footer key the small footer shows', () => {
+    // The cookie notice reads its own keys; a key added in English and not here would show English.
+    const ruFlat = new Map(flat(ru as Dict));
+    const needed = [...enFlat.keys()].filter((k) => k.startsWith('cookieConsent.'))
+      .concat(['footer.contact', 'footer.rights', 'footer.privacyPolicy', 'footer.terms', 'footer.cookieSettings']);
+    for (const key of needed) expect([key, ruFlat.has(key) && ruFlat.get(key) !== '']).toEqual([key, true]);
   });
 
   it('every plural set covers the categories its language uses', () => {

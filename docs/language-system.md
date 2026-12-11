@@ -2,7 +2,7 @@
 
 How the guest site chooses, stores, renders and falls back on a language and a currency.
 
-Written 11 Dec 2026 from the code at commit 799eedf and from tests on the live site the same day. The admin interface is out of scope, except where it writes text that guests read.
+Written 11 Dec 2026 from the code at commit 799eedf and from tests on the live site the same day. The admin interface is out of scope, except where it writes text that guests read. Section 16 lists what Phase 1 (the Russian landing page) changed; the sections before it describe the system as it was.
 
 ## 1. Short version
 
@@ -234,7 +234,7 @@ Each rule, and whether it holds today.
 5. **A language is offered (routes, menu, sitemap, hreflang, detection) only when its text is complete.** Holds for en/ro. Nothing enforces it.
 6. **One page, one language.** Broken after the dropdown switch on landing pages.
 7. **A booking's emails and guide are in the language the guest booked in**, otherwise English. Holds.
-8. **Admin never deletes a language it doesn't edit.** Broken (section 9).
+8. **Admin never deletes a language it doesn't edit.** Broken (section 9). Fixed in Phase 1 (section 16).
 9. **Currency follows place, not language**, and a visitor's explicit choice wins for the session. Holds.
 10. **What the visitor sees is what Stripe charges.** Holds.
 11. **One set of rates everywhere** (USD 1, EUR 0.92, RON 4.58): the booking page, checkout and the landing seeds. Holds.
@@ -270,3 +270,16 @@ From the brief and `docs/website-fine-tuning-context.md`, plus what I found on 1
 - `npx tsc --noEmit`: 61 errors, all in 11 test files.
 - `npm run build`: passes.
 - Live snapshot at 390 and 1440 px of: the en and ro home, gallery and booking pages (with and without dates), the 5 published landing pages, the draft `aug-heat` (404, as it should), `/lp/craciun-stil-vechi` with no language and with `/ru`, and a Russian browser on `/`. For each page: server and browser `<html lang>`, title, hreflang, canonical, visible text, prices and links. Taken with `plans/multilingual-tools/snapshot.js`, stored in `plans/multilingual-tools/baseline-2026-12-11/` with the jest failure names and the tsc output. All local and git-ignored.
+
+## 16. What Phase 1 changed (Russian landing page, 11 Dec 2026)
+
+- **One registry.** `LANGUAGES` in `src/lib/language-constants.ts` gives each language a status (`live`, `landing`, `draft`), a direction, a date locale and a fallback. `SUPPORTED_LANGUAGES` and `LANGUAGE_OPTIONS` are derived from the live entries and keep their exact values (`en`, `ro`). A test pins them. Russian is `landing`.
+- **Only the landing route takes Russian.** `LANDING_LANGUAGES` (live plus landing) is read by the middleware's `/lp` branch, the landing route and the provider's check of a server-given language. Nothing else routes, lists, detects or stores Russian. A campaign answers `/ru` only if its headline has Russian text; any other campaign redirects `/ru` to its own page, keeping the query string.
+- **Dictionaries.** `public/locales/ru.json` holds only what a landing page shows. The server fills its gaps from the registry fallback (English), so a gap shows English, never a raw key; tests and the page check fail on any English left. Live languages are served exactly as before.
+- **The provider no longer re-fetches a dictionary the server already sent.** For en/ro this removes a duplicate download of the same file; output is unchanged.
+- **Landing labels** moved from inline `t(lang, en, ro)` in the renderer to `landing.*` keys, resolved on the server (`src/lib/landing/labels.ts`), so they stay in the page language. en/ro text is word for word the same (tested), with one correction: a count of exactly 1 now reads "1 review" / "1 recenzie" (was "1 reviews" / "1 recenzii"). No page shows a count of 1 today.
+- **Plurals** go through `Intl.PluralRules` (`src/lib/plural.ts`). `occupancy.ts` has Russian guest counts.
+- **A landing page in a language the site lacks** gets a small header and footer (no menu, no language or currency dropdown), links into the site with full page loads, and links into `siteLanguage` (a new optional landing field; the Moldova page sets `ro`). Its dates read "7-10 января" and its rating "4,9"; en/ro keep their exact formats, including the en dash in date ranges.
+- **Admin.** `multilingual-input.tsx` keeps every language in a value, shows a tab for any extra language, and no longer writes `''` for a language nobody typed in. So a field edited from now on with one language missing shows the other language on the guest page instead of a blank.
+- **The Moldova seed** writes Romanian and Russian from one run, and refuses to overwrite a page edited in admin unless given `--force`.
+
