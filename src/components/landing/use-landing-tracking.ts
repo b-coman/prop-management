@@ -19,7 +19,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { trackUiEvent, trackViewItem } from '@/lib/tracking';
-import { trackMetaViewContentWhenReady } from '@/lib/meta-tracking';
+import { trackMetaContact, trackMetaViewContentWhenReady } from '@/lib/meta-tracking';
 
 /** Registered as GA4 custom dimensions — parameter names must match exactly or reports show nothing. */
 export interface LandingEventBase {
@@ -123,6 +123,15 @@ export function useLandingTracking(base: LandingEventBase, product?: LandingProd
 
     /** Leaving the landing page for the main site — the page did not close the argument. */
     trackNavToSite: (destination: string) => emit('nav_to_site', base, { destination }),
+
+    /**
+     * The WhatsApp button (pages with `cta.whatsapp`). Same event and parameters as the booking
+     * page's talk controls, so one report counts both, plus Meta's `Contact`.
+     */
+    trackWhatsAppClick: (position: 'landing_hero' | 'landing_footer') => {
+      emit('talk_click', base, { talk_channel: 'whatsapp', talk_position: position });
+      trackMetaContact('whatsapp');
+    },
 
   };
 }

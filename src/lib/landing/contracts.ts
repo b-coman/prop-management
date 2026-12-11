@@ -103,7 +103,22 @@ export interface LandingConfig {
   /** Shown as a link out to the property's full gallery, for people who want more than the strip. */
   galleryUrl?: string | null;
   offer?: { text: Ml } | null;
-  cta?: { phone?: string | null; showBooking?: boolean };
+  /**
+   * `whatsapp` swaps the page's call buttons (hero and closing band) for WhatsApp, to the
+   * property's contactPhone, prefilled with `whatsappText`. For visitors abroad a call to a Romanian
+   * number is a foreign call, and every direct booking so far closed in a WhatsApp or phone
+   * conversation (see GuestContactActions).
+   */
+  cta?: { phone?: string | null; showBooking?: boolean; whatsapp?: boolean; whatsappText?: Ml };
+  /**
+   * The currency the page's booking links open in. Defaults to the property's base currency.
+   *
+   * The booking page obeys `?currency=` over its own detection, so a page whose copy quotes euros
+   * must say so here, or the reader of "485 €" lands on a total in lei. For visitors from Moldova
+   * that's worse than a currency switch: there "lei" means the Moldovan leu, about a quarter of the
+   * Romanian one.
+   */
+  currency?: string | null;
   createdBy?: string;
 }
 
@@ -171,6 +186,8 @@ export interface LandingModel {
   staysLayout: 'cards' | 'dates';
   offer: string | null;
   phone: string | null;
+  /** wa.me link with the page's prefilled message. When set, it replaces the call buttons. */
+  whatsappHref: string | null;
   showBooking: boolean;
   checkDatesUrl: string;      // the primary booking deep-link (period window or open)
 }

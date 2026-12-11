@@ -19,6 +19,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { SafeImage } from '@/components/ui/safe-image';
 import { CallButton } from '@/components/landing/call-button';
+import { WhatsAppGlyph } from '@/components/ui/whatsapp-glyph';
 import { useLandingTracking } from '@/components/landing/use-landing-tracking';
 import { Star, MapPin, ArrowRight, CalendarDays, Moon, Users, Images } from 'lucide-react';
 import { sharedStayFacts } from '@/lib/landing/staysSummary';
@@ -264,7 +265,14 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                   )}
                 </Button>
               )}
-              {m.phone && <CallButton phone={m.phone} label={t(lang, 'Call us', 'Sună-ne')} size="lg" variant="outline"
+              {m.whatsappHref ? (
+                <Button variant="outline" size="lg" asChild
+                  className="w-full sm:w-auto sm:border-white sm:bg-white/10 sm:text-white sm:backdrop-blur-sm sm:hover:bg-white sm:hover:text-foreground">
+                  <a href={m.whatsappHref} target="_blank" rel="noopener noreferrer" onClick={() => track.trackWhatsAppClick('landing_hero')}>
+                    <WhatsAppGlyph className="mr-2 h-5 w-5" />{t(lang, 'Message us on WhatsApp', 'Scrie-ne pe WhatsApp')}
+                  </a>
+                </Button>
+              ) : m.phone && <CallButton phone={m.phone} label={t(lang, 'Call us', 'Sună-ne')} size="lg" variant="outline"
                 className="w-full sm:w-auto sm:border-white sm:bg-white/10 sm:text-white sm:backdrop-blur-sm sm:hover:bg-white sm:hover:text-foreground" />}
             </div>
             {/* The escape hatch, deliberately quiet. It has to exist — 41 of 154 dated booking views
@@ -531,7 +539,14 @@ export function LandingRenderer({ m }: { m: LandingModel }) {
                   <Link href={m.checkDatesUrl} onClick={() => track.trackCtaClick('footer')}><MapPin className="mr-2 h-5 w-5" />{t(lang, 'See availability', 'Vezi disponibilitatea')}</Link>
                 </Button>
               )}
-              {m.phone && <CallButton phone={m.phone} label={m.phone} size="lg" variant="outline" className="w-full border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground hover:text-primary sm:w-auto" />}
+              {m.whatsappHref ? (
+                <Button variant="outline" size="lg" asChild
+                  className="w-full border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground hover:text-primary sm:w-auto">
+                  <a href={m.whatsappHref} target="_blank" rel="noopener noreferrer" onClick={() => track.trackWhatsAppClick('landing_footer')}>
+                    <WhatsAppGlyph className="mr-2 h-5 w-5" />{t(lang, 'Message us on WhatsApp', 'Scrie-ne pe WhatsApp')}
+                  </a>
+                </Button>
+              ) : m.phone && <CallButton phone={m.phone} label={m.phone} size="lg" variant="outline" className="w-full border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground hover:text-primary sm:w-auto" />}
             </div>
           </div>
         </section>

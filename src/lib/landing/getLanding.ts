@@ -11,6 +11,7 @@ import { serverTranslateContent } from '@/lib/server-language-utils';
 import { DEFAULT_LANGUAGE } from '@/lib/language-constants';
 import type { LandingConfig, LandingModel, LandingImage, Ml } from '@/lib/landing/contracts';
 import { findOpenWeekends } from '@/lib/landing/openWeekends';
+import { waLink } from '@/lib/whatsapp/link';
 
 function resolveImage(storagePath: string | undefined, images: any[], lang: string): LandingImage | null {
   if (!storagePath) return null;
@@ -81,7 +82,13 @@ export async function buildLandingModel(
   };
   const propertyName = serverTranslateContent(overrides.propertyMeta?.name || property.name, lang);
   const baseCurrency = property.baseCurrency || 'RON';
+  const bookingCurrency = config.currency || baseCurrency;
   const phone = config.cta?.phone || property.contactPhone || footer.contactInfo?.phone || null;
+  // contactPhone, not `phone`: cta.phone is a display string ("0723-200-868") with no country code,
+  // and wa.me needs the full international number.
+  const whatsappHref = config.cta?.whatsapp && property.contactPhone
+    ? waLink(property.contactPhone, tr(config.cta.whatsappText))
+    : null;
 
   // booking deep-links
   const langSeg = lang && lang !== DEFAULT_LANGUAGE ? `/${lang}` : `/${lang || DEFAULT_LANGUAGE}`;
@@ -91,7 +98,7 @@ export async function buildLandingModel(
     if (ci) p.set('checkIn', ci);
     if (co) p.set('checkOut', co);
     if (guests) p.set('guests', String(guests));
-    p.set('currency', baseCurrency);
+    p.set('currency', bookingCurrency);
     const qs = p.toString();
     return qs ? `${bookBase}?${qs}` : bookBase;
   };
@@ -189,7 +196,7 @@ export async function buildLandingModel(
     closingSubtitle: config.closing?.subtitle ? tr(config.closing.subtitle) : null,
     staysLayout: config.staysLayout === 'dates' ? 'dates' : 'cards',
     offer: config.offer ? tr(config.offer.text) : null,
-    phone, showBooking: config.cta?.showBooking !== false,
+    phone, whatsappHref, showBooking: config.cta?.showBooking !== false,
     checkDatesUrl,
   };
 }
