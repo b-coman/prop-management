@@ -75,7 +75,7 @@ import React, {
   useRef
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, LANDING_LANGUAGES } from '@/lib/language-constants';
+import { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, LANDING_LANGUAGES, isLiveLanguage } from '@/lib/language-constants';
 import { loggers } from '@/lib/logger';
 import { 
   detectLanguage, 
@@ -211,15 +211,19 @@ export function LanguageProvider({
           });
 
           setCurrentLang(initialLanguage);
-          // The server already sent this language's dictionary. Fetching /locales/{lang}.json again
-          // only re-set the same content for en/ro, and for a landing-only language, whose file is
-          // partial and which the server completes from its fallback, the fetched file would REPLACE
-          // the completed dictionary and show raw keys. Stored per language so a provider whose
-          // language prop changes picks up the new dictionary rather than keeping the old one.
+          // A landing-only language (Russian) has a partial file, which the server completes from its
+          // fallback. Fetching /locales/{lang}.json here would REPLACE the completed dictionary and
+          // show raw keys, so for those the server's dictionary is kept (stored per language, so a
+          // provider whose language prop changes picks up the new one).
+          //
+          // Live languages (en/ro) deliberately keep the old path, re-fetch included. Skipping it for
+          // them too removed a re-render after mount, and the mobile header's price label is decided
+          // by a race between hydration and the currency default (suppressHydrationWarning keeps the
+          // server text), so even a harmless-looking timing change can alter what en/ro visitors see.
           const serverDictionary = initialTranslations && Object.keys(initialTranslations).length > 0
             ? (initialTranslations as Record<string, any>)
             : null;
-          if (serverDictionary) {
+          if (serverDictionary && !isLiveLanguage(initialLanguage)) {
             setAllTranslations(prev => ({ ...prev, [initialLanguage]: serverDictionary }));
             setTranslations(serverDictionary);
             setIsLoading(false);

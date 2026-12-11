@@ -98,7 +98,8 @@ jest.mock('@/lib/logger', () => ({
 jest.mock('@/lib/language-constants', () => ({
   SUPPORTED_LANGUAGES: ['en', 'ro'],
   LANDING_LANGUAGES: ['en', 'ro'],
-  DEFAULT_LANGUAGE: 'en'
+  DEFAULT_LANGUAGE: 'en',
+  isLiveLanguage: (code: string) => ['en', 'ro'].includes(code)
 }));
 
 // Mock fetch for translation loading
